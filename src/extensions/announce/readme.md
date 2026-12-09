@@ -30,6 +30,10 @@ journalisée pour garder un historique consultable et dupliquable.
 - **Longueur** : Discord refuse un message dont le texte (mentions, titre, contenu, pied de page
   et signature réunis) dépasse 4000 caractères. Le panneau l'affiche et bloque l'envoi, l'API
   répond 422.
+- **Format** : sans image, l'annonce part en message classique (mentions, titre `##`, contenu,
+  puis pied de page et signature en `-#`). Avec une image, ou si le texte dépasse les 2000
+  caractères d'un message classique, elle part en composants v2. Seuls les rôles choisis sont
+  mentionnés : ni `@everyone`, ni les membres cités, ni l'auteur de la signature.
 - **Programmation** : une boucle vérifie chaque minute les annonces `SCHEDULED` dont l'heure est
   passée et les envoie en parallèle (`AnnounceSchedulerCog`, même technique que la boucle de
   `stats_staff`). Un envoi qui échoue (salon supprimé, permission manquante, image introuvable)

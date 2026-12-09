@@ -31,7 +31,7 @@ from .queries import (
     list_announcements,
     update_announcement,
 )
-from .send import build_view, image_file, send_claimed, send_scheduled, text_length
+from .send import ComponentsAnnouncement, PlainAnnouncement, build_message, send_claimed, send_scheduled, text_length
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -435,21 +435,24 @@ class AnnounceBuilderView(DesignerView):
         image = self.new_image
         if image is None and self.editing is not None:
             image = await self.editing.image.read()
-        view = build_view(
+        built = build_message(
             t=self.ctx.message_t,
             title=self.title,
             content=self.content,
             footer=self.footer,
             role_ids_to_mention=self.role_ids,
             created_by_id=self.author_id,
-            image_filename=self.image_filename if image is not None else None,
+            image=image,
+            image_filename=self.image_filename,
         )
         await interaction.followup.send(self.ctx.t.preview_label, ephemeral=True)
-        await interaction.followup.send(
-            view=view,
-            files=image_file(image, self.image_filename),
-            ephemeral=True,
-        )
+        match built:
+            case PlainAnnouncement():
+                await interaction.followup.send(built.content, allowed_mentions=built.allowed_mentions, ephemeral=True)
+            case ComponentsAnnouncement():
+                await interaction.followup.send(
+                    view=built.view, files=built.files, allowed_mentions=built.allowed_mentions, ephemeral=True
+                )
 
     async def cancel(self, interaction: discord.Interaction) -> None:
         self.stop()

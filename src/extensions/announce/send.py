@@ -9,8 +9,9 @@ builder, the scheduler loop, and "send now" from the history or the dashboard.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from io import BytesIO
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, Never, final
 
 import discord
 from discord import MediaGalleryItem
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
     from src.i18n.classes import RawTranslation
 
 logger = base_logger.getChild("announce")
+
+PLAIN_MESSAGE_MAX_LENGTH = 2000
+"""The most characters Discord allows in a message's content, outside of components."""
 
 
 def localize(strings: dict[str, RawTranslation], locale: str | None) -> ExtensionStrings:
@@ -141,7 +145,7 @@ def build_view(
     created_by_id: int,
     image_filename: str | None,
 ) -> DesignerView:
-    """Build an announcement message.
+    """Build an announcement message as components.
 
     Args:
         t: The strings of the message, localized for its guild.
@@ -170,6 +174,150 @@ def build_view(
         position = int(bool(role_ids_to_mention)) + int(bool(title))
         components.insert(position, MediaGallery[DesignerView](MediaGalleryItem(f"attachment://{image_filename}")))
     return DesignerView(*components)
+
+
+def build_plain_content(
+    *,
+    t: ExtensionStrings,
+    title: str,
+    content: str,
+    footer: str | None,
+    role_ids_to_mention: list[int],
+    created_by_id: int,
+) -> str:
+    """Build an announcement message as plain markdown content.
+
+    Args:
+        t: The strings of the message, localized for its guild.
+        title: Its title.
+        content: Its content.
+        footer: Its footer, if any.
+        role_ids_to_mention: The roles it pings.
+        created_by_id: The member who created it.
+
+    Returns:
+        The message's content.
+
+    """
+    head: list[str] = []
+    if role_ids_to_mention:
+        head.append(" ".join(f"<@&{role_id}>" for role_id in role_ids_to_mention))
+    if title:
+        head.append(f"## {title}")
+    tail: list[str] = []
+    if footer:
+        tail.append(f"-# {footer}")
+    tail.append(t.signature.format(author=f"<@{created_by_id}>"))
+    blocks = ["\n".join(head), content, "\n".join(tail)]
+    return "\n\n".join(block for block in blocks if block)
+
+
+def allowed_mentions(role_ids_to_mention: list[int]) -> discord.AllowedMentions:
+    """Restrict an announcement's pings to the roles it was set to mention.
+
+    Args:
+        role_ids_to_mention: The roles it pings.
+
+    Returns:
+        Mentions allowing only those roles: no `@everyone`, no member, not even its author in the signature.
+
+    """
+    return discord.AllowedMentions(
+        everyone=False,
+        users=False,
+        roles=[discord.Object(role_id) for role_id in role_ids_to_mention],
+        replied_user=False,
+    )
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class PlainAnnouncement:
+    """An announcement sent as plain content.
+
+    Attributes:
+        content: Its content.
+        allowed_mentions: The mentions it may ping.
+
+    """
+
+    content: str
+    allowed_mentions: discord.AllowedMentions
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ComponentsAnnouncement:
+    """An announcement sent as components, because it has an image or is too long for plain content.
+
+    Attributes:
+        view: Its components.
+        files: Its image, if any.
+        allowed_mentions: The mentions it may ping.
+
+    """
+
+    view: DesignerView
+    files: list[discord.File]
+    allowed_mentions: discord.AllowedMentions
+
+
+type AnnouncementMessage = PlainAnnouncement | ComponentsAnnouncement
+
+
+def build_message(
+    *,
+    t: ExtensionStrings,
+    title: str,
+    content: str,
+    footer: str | None,
+    role_ids_to_mention: list[int],
+    created_by_id: int,
+    image: bytes | None,
+    image_filename: str | None,
+) -> AnnouncementMessage:
+    """Build an announcement message.
+
+    It is sent as plain content, unless it has an image or its text does not fit in
+    `PLAIN_MESSAGE_MAX_LENGTH`: then it is sent as components.
+
+    Args:
+        t: The strings of the message, localized for its guild.
+        title: Its title.
+        content: Its content.
+        footer: Its footer, if any.
+        role_ids_to_mention: The roles it pings.
+        created_by_id: The member who created it.
+        image: Its image, if any.
+        image_filename: The filename of its image.
+
+    Returns:
+        The message to send.
+
+    """
+    mentions = allowed_mentions(role_ids_to_mention)
+    files = image_file(image, image_filename)
+    if not files:
+        plain = build_plain_content(
+            t=t,
+            title=title,
+            content=content,
+            footer=footer,
+            role_ids_to_mention=role_ids_to_mention,
+            created_by_id=created_by_id,
+        )
+        if len(plain) <= PLAIN_MESSAGE_MAX_LENGTH:
+            return PlainAnnouncement(content=plain, allowed_mentions=mentions)
+    view = build_view(
+        t=t,
+        title=title,
+        content=content,
+        footer=footer,
+        role_ids_to_mention=role_ids_to_mention,
+        created_by_id=created_by_id,
+        image_filename=image_filename if files else None,
+    )
+    return ComponentsAnnouncement(view=view, files=files, allowed_mentions=mentions)
 
 
 def image_file(data: bytes | None, filename: str | None) -> list[discord.File]:
@@ -204,18 +352,24 @@ async def send_claimed(bot: discord.Client, announcement: Announcement, strings:
     """
     assert announcement.status == AnnouncementStatus.SENDING
     try:
-        view = build_view(
+        built = build_message(
             t=message_strings(bot, announcement.guild_id, strings),
             title=announcement.title,
             content=announcement.content,
             footer=announcement.footer,
             role_ids_to_mention=announcement.role_ids_to_mention,
             created_by_id=announcement.created_by_id,
+            image=await announcement.image.read(),
             image_filename=announcement.image_filename,
         )
-        files = image_file(await announcement.image.read(), announcement.image_filename)
         channel = bot.get_partial_messageable(announcement.channel_id)
-        message = await channel.send(view=view, files=files)
+        match built:
+            case PlainAnnouncement():
+                message = await channel.send(built.content, allowed_mentions=built.allowed_mentions)
+            case ComponentsAnnouncement():
+                message = await channel.send(
+                    view=built.view, files=built.files, allowed_mentions=built.allowed_mentions
+                )
     except Exception:
         logger.exception(f"Failed to send announcement {announcement.id} in channel {announcement.channel_id}")
         await record_send_result(announcement, None)
@@ -247,6 +401,13 @@ async def send_scheduled(
 
 
 __all__ = (
+    "PLAIN_MESSAGE_MAX_LENGTH",
+    "AnnouncementMessage",
+    "ComponentsAnnouncement",
+    "PlainAnnouncement",
+    "allowed_mentions",
+    "build_message",
+    "build_plain_content",
     "build_view",
     "image_file",
     "localize",
