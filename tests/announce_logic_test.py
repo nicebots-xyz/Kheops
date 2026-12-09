@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright: 2024-2026 Communauté Les Frères Poulain, NiceBots.xyz
 
+import asyncio
 from dataclasses import dataclass
 from datetime import date, time
 from pathlib import Path
@@ -11,7 +12,15 @@ import yaml
 
 from src.database.models import TITLE_MAX_LENGTH_ANNOUNCEMENT
 from src.extensions.announce.logic import can_schedule, parse_date, parse_time, sanitize_image_filename
-from src.extensions.announce.send import localize, text_length
+from src.extensions.announce.send import (
+    PLAIN_MESSAGE_MAX_LENGTH,
+    AnnouncementMessage,
+    ComponentsAnnouncement,
+    PlainAnnouncement,
+    build_message,
+    localize,
+    text_length,
+)
 from src.i18n.classes import RawTranslation
 
 
@@ -90,6 +99,86 @@ def test_text_length_counts_every_text_display() -> None:
     )
     rendered = ["<@&1> <@&22>", "# " + "T" * TITLE_MAX_LENGTH_ANNOUNCEMENT, "c" * 10, "-# f", "by <@333>"]
     assert length == sum(len(text) for text in rendered)
+
+
+_SIGNATURE = {"signature": RawTranslation({"en-US": "-# by {author}"})}
+
+
+def _build_in_loop(**kwargs: object) -> AnnouncementMessage:
+    """Build a message inside an event loop, which views need.
+
+    Args:
+        **kwargs: The arguments of `build_message`.
+
+    Returns:
+        The built message.
+
+    """
+
+    async def run() -> AnnouncementMessage:
+        return build_message(**kwargs)  # pyright: ignore[reportArgumentType]
+
+    return asyncio.run(run())
+
+
+def test_build_message_without_image_is_plain() -> None:
+    message = build_message(
+        t=localize(_SIGNATURE, None),
+        title="Title",
+        content="Body",
+        footer="Foot",
+        role_ids_to_mention=[1, 22],
+        created_by_id=333,
+        image=None,
+        image_filename=None,
+    )
+    assert isinstance(message, PlainAnnouncement)
+    assert message.content == "<@&1> <@&22>\n## Title\n\nBody\n\n-# Foot\n-# by <@333>"
+
+
+def test_build_message_with_image_uses_components() -> None:
+    message = _build_in_loop(
+        t=localize(_SIGNATURE, None),
+        title="Title",
+        content="Body",
+        footer=None,
+        role_ids_to_mention=[],
+        created_by_id=333,
+        image=b"png",
+        image_filename="image.png",
+    )
+    assert isinstance(message, ComponentsAnnouncement)
+    assert len(message.files) == 1
+
+
+def test_build_message_too_long_for_plain_uses_components() -> None:
+    message = _build_in_loop(
+        t=localize(_SIGNATURE, None),
+        title="Title",
+        content="c" * PLAIN_MESSAGE_MAX_LENGTH,
+        footer=None,
+        role_ids_to_mention=[],
+        created_by_id=333,
+        image=None,
+        image_filename=None,
+    )
+    assert isinstance(message, ComponentsAnnouncement)
+
+
+def test_build_message_only_pings_selected_roles() -> None:
+    mentions = build_message(
+        t=localize(_SIGNATURE, None),
+        title="Title",
+        content="@everyone <@4>",
+        footer=None,
+        role_ids_to_mention=[1, 22],
+        created_by_id=333,
+        image=None,
+        image_filename=None,
+    ).allowed_mentions.to_dict()
+    assert mentions["parse"] == []
+    assert mentions["roles"] == [1, 22]
+    assert "users" not in mentions
 
 
 _LABEL_DESCRIPTION_MAX_LENGTH = 100
