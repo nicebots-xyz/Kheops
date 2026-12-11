@@ -23,6 +23,7 @@ from src.database.models import (
     AutoReact,
     AutoReactCriterion,
     AutoReactMatchMode,
+    Guild,
 )
 
 from .logic import KnownEmoji, parse_emoji
@@ -285,6 +286,7 @@ class AutoReactModal(DesignerModal):
             "include_threads": include_threads,
         }
         if self.rule is None:
+            await Guild.get_or_create(id=guild.id)
             saved = AutoReact(guild_id=guild.id, created_by_id=interaction.user.id if interaction.user else 0, **values)
             done = t.rule_created
         else:
