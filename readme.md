@@ -38,6 +38,7 @@ Les fonctionnalités sont organisées en extensions modulaires dans `src/extensi
 | `welcome`          | Messages de bienvenue                                    | [README](src/extensions/welcome/readme.md)             |
 | `afk_notification` | Notifications et déconnexion automatique des membres AFK | [README](src/extensions/afk_notification/readme.md)    |
 | `ping`             | Commande de test de latence                              | [README](src/extensions/ping/readme.md)                |
+| `auto_react`       | Réactions automatiques sur les messages d'un salon       | [README](src/extensions/auto_react/readme.md)          |
 
 ## Fonctionnement
 

@@ -43,6 +43,17 @@ from .announcement import (
     AnnouncementStatus,
     AnnounceSettings,
 )
+from .auto_react import (
+    EMOJI_MAX_LENGTH as EMOJI_MAX_LENGTH_AUTO_REACT,
+)
+from .auto_react import (
+    MAX_RULES_PER_CHANNEL as MAX_RULES_PER_CHANNEL_AUTO_REACT,
+)
+from .auto_react import (
+    AutoReact,
+    AutoReactCriterion,
+    AutoReactMatchMode,
+)
 from .channel_note import (
     CONTENT_MAX_LENGTH as CONTENT_MAX_LENGTH_CHANNEL_NOTE,
 )
@@ -80,6 +91,7 @@ __all__ = [
     "CONTENT_MAX_LENGTH_ANNOUNCEMENT",
     "CONTENT_MAX_LENGTH_CHANNEL_NOTE",
     "DEFAULT_ET_SUBSTITUTION_PENALTY",
+    "EMOJI_MAX_LENGTH_AUTO_REACT",
     "FOOTER_MAX_LENGTH_ANNOUNCEMENT",
     "FOOTER_MAX_LENGTH_CHANNEL_NOTE",
     "HEADER_MAX_LENGTH_CHANNEL_NOTE",
@@ -88,6 +100,7 @@ __all__ = [
     "IMAGE_MAX_SIZE_ANNOUNCEMENT",
     "MAX_ALLOWED_ROLES_ANNOUNCEMENT",
     "MAX_ROLES_TO_MENTION_ANNOUNCEMENT",
+    "MAX_RULES_PER_CHANNEL_AUTO_REACT",
     "MESSAGE_TEXT_MAX_LENGTH_ANNOUNCEMENT",
     "REASON_MAX_LENGTH_ABSENCE",
     "SLOTS_PER_DAY_CHANNEL_NOTE",
@@ -99,6 +112,9 @@ __all__ = [
     "AnnounceSettings",
     "Announcement",
     "AnnouncementStatus",
+    "AutoReact",
+    "AutoReactCriterion",
+    "AutoReactMatchMode",
     "ChannelNote",
     "ChannelNoteEvery",
     "Dormeur",

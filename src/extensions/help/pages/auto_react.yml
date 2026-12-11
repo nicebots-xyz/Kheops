@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+# Copyright: 2024-2026 Communauté Les Frères Poulain, NiceBots.xyz
+name:
+  en-US: "Automatic reactions"
+  fr: "Réactions automatiques"
+description:
+  en-US: "React with an emoji to the messages of a channel, optionally only to some of them."
+  fr: "Réagir avec un emoji aux messages d'un salon, éventuellement à certains seulement."
+order: 55
+pages:
+  auto_react:
+    title:
+      en-US: "auto-react (group)"
+      fr: "reaction-auto (groupe)"
+    description:
+      en-US: |
+        Admin command group to add, edit, list and remove automatic reactions.
+        A rule watches one channel and reacts with one emoji, either to every message or only to messages
+        with an image, a video, any file or a link. With several criteria, the message must meet all of them
+        or at least one, as chosen in the rule.
+      fr: |
+        Groupe de commandes admin pour ajouter, modifier, lister et supprimer des réactions automatiques.
+        Une règle surveille un salon et réagit avec un emoji, soit à tous les messages, soit seulement aux
+        messages avec une image, une vidéo, un fichier ou un lien. Avec plusieurs critères, le message doit
+        tous les remplir ou au moins un, selon la règle.
+    category:
+      en-US: "Automatic reactions"
+      fr: "Réactions automatiques"
+    quick_tips:
+      - en-US: "Add several rules to the same channel to react with several emojis."
+        fr: "Ajoute plusieurs règles au même salon pour réagir avec plusieurs emojis."
+      - en-US: "Uncheck Enabled in `/auto-react edit` to pause a rule without losing it."
+        fr: "Décoche Activée dans `/reaction-auto modifier` pour mettre une règle en pause sans la perdre."
+      - en-US: "Forum channels always include their posts."
+        fr: "Les forums incluent toujours leurs publications."
+    examples:
+      - en-US: "/auto-react add"
+        fr: "/reaction-auto ajouter"
+      - en-US: "/auto-react list"
+        fr: "/reaction-auto liste"
+    related_commands:
+      - auto-react
