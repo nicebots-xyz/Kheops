@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: MIT
+# Copyright: 2024-2026 Communauté Les Frères Poulain, NiceBots.xyz
+commands:
+  auto-react:
+    name:
+      en-US: "auto-react"
+      fr: "reaction-auto"
+    description:
+      en-US: "Automatic reactions on the messages of a channel"
+      fr: "Réactions automatiques sur les messages d'un salon"
+    commands:
+      add:
+        name:
+          en-US: "add"
+          fr: "ajouter"
+        description:
+          en-US: "Add an automatic reaction to a channel"
+          fr: "Ajouter une réaction automatique à un salon"
+      edit:
+        name:
+          en-US: "edit"
+          fr: "modifier"
+        description:
+          en-US: "Edit an automatic reaction"
+          fr: "Modifier une réaction automatique"
+        options:
+          rule:
+            name:
+              en-US: "rule"
+              fr: "regle"
+            description:
+              en-US: "The automatic reaction to edit"
+              fr: "La réaction automatique à modifier"
+      remove:
+        name:
+          en-US: "remove"
+          fr: "supprimer"
+        description:
+          en-US: "Remove an automatic reaction"
+          fr: "Supprimer une réaction automatique"
+        options:
+          rule:
+            name:
+              en-US: "rule"
+              fr: "regle"
+            description:
+              en-US: "The automatic reaction to remove"
+              fr: "La réaction automatique à supprimer"
+      list:
+        name:
+          en-US: "list"
+          fr: "liste"
+        description:
+          en-US: "List the automatic reactions of this server"
+          fr: "Lister les réactions automatiques du serveur"
+strings:
+  modal_title_add:
+    en-US: "New automatic reaction"
+    fr: "Nouvelle réaction automatique"
+  modal_title_edit:
+    en-US: "Edit automatic reaction"
+    fr: "Modifier la réaction automatique"
+  channel_label:
+    en-US: "Channel"
+    fr: "Salon"
+  channel_description:
+    en-US: "Messages posted in this channel get the reaction"
+    fr: "Les messages postés dans ce salon reçoivent la réaction"
+  emoji_label:
+    en-US: "Emoji"
+    fr: "Emoji"
+  emoji_description:
+    en-US: "Paste an emoji, or type the name of an emoji of this server"
+    fr: "Colle un emoji, ou tape le nom d'un emoji de ce serveur"
+  criteria_label:
+    en-US: "Only react to messages with"
+    fr: "Réagir seulement aux messages avec"
+  criteria_description:
+    en-US: "Leave empty to react to every message"
+    fr: "Laisse vide pour réagir à tous les messages"
+  criterion_image:
+    en-US: "Image"
+    fr: "Image"
+  criterion_image_description:
+    en-US: "An image file attached to the message"
+    fr: "Une image jointe au message"
+  criterion_video:
+    en-US: "Video"
+    fr: "Vidéo"
+  criterion_video_description:
+    en-US: "A video file attached to the message"
+    fr: "Une vidéo jointe au message"
+  criterion_attachment:
+    en-US: "Any file"
+    fr: "N'importe quel fichier"
+  criterion_attachment_description:
+    en-US: "Any file attached to the message"
+    fr: "N'importe quel fichier joint au message"
+  criterion_link:
+    en-US: "Link"
+    fr: "Lien"
+  criterion_link_description:
+    en-US: "A web link in the message text"
+    fr: "Un lien web dans le texte du message"
+  match_mode_label:
+    en-US: "With several criteria"
+    fr: "Avec plusieurs critères"
+  match_mode_all:
+    en-US: "The message must meet all of them"
+    fr: "Le message doit tous les remplir"
+  match_mode_any:
+    en-US: "The message must meet at least one"
+    fr: "Le message doit en remplir au moins un"
+  options_label:
+    en-US: "Options"
+    fr: "Options"
+  option_enabled:
+    en-US: "Enabled"
+    fr: "Activée"
+  option_enabled_description:
+    en-US: "Unchecked, the reaction is kept but no longer added"
+    fr: "Décochée, la réaction est conservée mais n'est plus ajoutée"
+  option_ignore_bots:
+    en-US: "Ignore bots"
+    fr: "Ignorer les bots"
+  option_ignore_bots_description:
+    en-US: "Leave messages from bots and webhooks alone"
+    fr: "Ne pas réagir aux messages des bots et webhooks"
+  option_include_threads:
+    en-US: "Include threads"
+    fr: "Inclure les fils"
+  option_include_threads_description:
+    en-US: "Also react in the channel's threads; always on for forums"
+    fr: "Réagir aussi dans les fils du salon; toujours actif pour les forums"
+  invalid_emoji:
+    en-US: "`{emoji}` is not an emoji I can use. Paste the emoji itself, or the name of an emoji of a server I am in."
+    fr: "`{emoji}` n'est pas un emoji que je peux utiliser. Colle l'emoji lui-même, ou le nom d'un emoji d'un serveur où je suis."
+  invalid_channel:
+    en-US: "Pick a channel of this server."
+    fr: "Choisis un salon de ce serveur."
+  duplicate_rule:
+    en-US: "{channel} already has an automatic {emoji} reaction."
+    fr: "{channel} a déjà une réaction automatique {emoji}."
+  too_many_rules:
+    en-US: "{channel} already has {count} automatic reactions, the most a message can hold."
+    fr: "{channel} a déjà {count} réactions automatiques, le maximum qu'un message peut recevoir."
+  rule_created:
+    en-US: "Messages in {channel} now get the {emoji} reaction."
+    fr: "Les messages de {channel} reçoivent maintenant la réaction {emoji}."
+  rule_updated:
+    en-US: "Automatic {emoji} reaction in {channel} updated."
+    fr: "Réaction automatique {emoji} de {channel} modifiée."
+  rule_not_modified:
+    en-US: "No changes were made."
+    fr: "Aucun changement n'a été effectué."
+  rule_not_found:
+    en-US: "This automatic reaction no longer exists."
+    fr: "Cette réaction automatique n'existe plus."
+  rule_removed:
+    en-US: "Automatic {emoji} reaction in {channel} removed."
+    fr: "Réaction automatique {emoji} de {channel} supprimée."
+  missing_permissions:
+    en-US: "-# I can't add reactions in {channel} yet. Give me the Add Reactions and Read Message History permissions there."
+    fr: "-# Je ne peux pas encore ajouter de réactions dans {channel}. Donne-moi les permissions Ajouter des réactions et Voir les anciens messages."
+  list_title:
+    en-US: "## Automatic reactions"
+    fr: "## Réactions automatiques"
+  list_empty:
+    en-US: "No automatic reaction yet. Add one with `/auto-react add`."
+    fr: "Aucune réaction automatique pour l'instant. Ajoutes-en une avec `/reaction-auto ajouter`."
+  every_message:
+    en-US: "Every message"
+    fr: "Tous les messages"
+  criteria_all_joiner:
+    en-US: " and "
+    fr: " et "
+  criteria_any_joiner:
+    en-US: " or "
+    fr: " ou "
+  tag_disabled:
+    en-US: "Disabled"
+    fr: "Désactivée"
+  tag_threads:
+    en-US: "Threads included"
+    fr: "Fils inclus"
+  tag_bots:
+    en-US: "Bots included"
+    fr: "Bots inclus"
+  unknown_channel:
+    en-US: "Deleted channel"
+    fr: "Salon supprimé"
