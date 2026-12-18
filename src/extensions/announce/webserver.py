@@ -50,6 +50,7 @@ Content = Annotated[str, Form(min_length=1, max_length=CONTENT_MAX_LENGTH_ANNOUN
 Footer = Annotated[str | None, Form(max_length=FOOTER_MAX_LENGTH_ANNOUNCEMENT)]
 RoleIds = Annotated[list[int], Form(max_length=MAX_ROLES_TO_MENTION_ANNOUNCEMENT)]
 Image = Annotated[UploadFile | None, File()]
+#: Optional, every route defaults it to `False` (FastAPI takes no default inside `Form()` under `Annotated`).
 InContainer = Annotated[bool, Form()]
 
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Announcement not found")
