@@ -7,6 +7,7 @@ from datetime import date, time
 from pathlib import Path
 from zoneinfo import available_timezones
 
+import discord
 import pytest
 import yaml
 
@@ -131,6 +132,7 @@ def test_build_message_without_image_is_plain() -> None:
         created_by_id=333,
         image=None,
         image_filename=None,
+        in_container=False,
     )
     assert isinstance(message, PlainAnnouncement)
     assert message.content == "<@&1> <@&22>\n## Title\n\nBody\n\n-# Foot\n-# by <@333>"
@@ -146,6 +148,7 @@ def test_build_message_with_image_uses_components() -> None:
         created_by_id=333,
         image=b"png",
         image_filename="image.png",
+        in_container=False,
     )
     assert isinstance(message, ComponentsAnnouncement)
     assert len(message.files) == 1
@@ -161,6 +164,7 @@ def test_build_message_too_long_for_plain_uses_components() -> None:
         created_by_id=333,
         image=None,
         image_filename=None,
+        in_container=False,
     )
     assert isinstance(message, ComponentsAnnouncement)
 
@@ -175,10 +179,34 @@ def test_build_message_only_pings_selected_roles() -> None:
         created_by_id=333,
         image=None,
         image_filename=None,
+        in_container=False,
     ).allowed_mentions.to_dict()
     assert mentions["parse"] == []
     assert mentions["roles"] == [1, 22]
     assert "users" not in mentions
+
+
+@pytest.mark.parametrize(("image", "image_filename"), [(None, None), (b"png", "image.png")])
+def test_build_message_in_container_wraps_everything(image: bytes | None, image_filename: str | None) -> None:
+    message = _build_in_loop(
+        t=localize(_SIGNATURE, None),
+        title="Title",
+        content="Body",
+        footer="Foot",
+        role_ids_to_mention=[1],
+        created_by_id=333,
+        image=image,
+        image_filename=image_filename,
+        in_container=True,
+    )
+    assert isinstance(message, ComponentsAnnouncement)
+    (container,) = message.view.to_components()
+    assert container["type"] == discord.ComponentType.container.value
+    kinds = [component["type"] for component in container["components"]]
+    expected = [discord.ComponentType.text_display.value] * 5
+    if image is not None:
+        expected.insert(2, discord.ComponentType.media_gallery.value)
+    assert kinds == expected
 
 
 _LABEL_DESCRIPTION_MAX_LENGTH = 100

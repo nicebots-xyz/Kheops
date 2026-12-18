@@ -24,6 +24,7 @@ class AnnouncementResponse(BaseModel):
     footer: str | None
     role_ids_to_mention: list[int]
     has_image: bool
+    in_container: bool
     scheduled_for: datetime | None
     status: AnnouncementStatus
     message_id: int | None

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Never, final
 
 import discord
 from discord import MediaGalleryItem
-from discord.ui import DesignerView, MediaGallery, TextDisplay
+from discord.ui import Container, DesignerView, MediaGallery, TextDisplay
 
 from src import i18n
 from src.database.models import Announcement, AnnouncementStatus
@@ -144,6 +144,7 @@ def build_view(
     role_ids_to_mention: list[int],
     created_by_id: int,
     image_filename: str | None,
+    in_container: bool,
 ) -> DesignerView:
     """Build an announcement message as components.
 
@@ -155,6 +156,7 @@ def build_view(
         role_ids_to_mention: The roles it pings.
         created_by_id: The member who created it.
         image_filename: The filename of the attached image, if any.
+        in_container: Whether to wrap its components in a container.
 
     Returns:
         The message's view.
@@ -173,6 +175,8 @@ def build_view(
         # Right under the title, or first when there is neither title nor mentions.
         position = int(bool(role_ids_to_mention)) + int(bool(title))
         components.insert(position, MediaGallery[DesignerView](MediaGalleryItem(f"attachment://{image_filename}")))
+    if in_container:
+        return DesignerView(Container[DesignerView](*components))
     return DesignerView(*components)
 
 
@@ -248,7 +252,7 @@ class PlainAnnouncement:
 @final
 @dataclass(frozen=True, slots=True)
 class ComponentsAnnouncement:
-    """An announcement sent as components, because it has an image or is too long for plain content.
+    """An announcement sent as components: it has an image, is in a container or is too long for plain content.
 
     Attributes:
         view: Its components.
@@ -275,11 +279,12 @@ def build_message(
     created_by_id: int,
     image: bytes | None,
     image_filename: str | None,
+    in_container: bool,
 ) -> AnnouncementMessage:
     """Build an announcement message.
 
-    It is sent as plain content, unless it has an image or its text does not fit in
-    `PLAIN_MESSAGE_MAX_LENGTH`: then it is sent as components.
+    It is sent as plain content, unless it has an image, is in a container or its text does not fit
+    in `PLAIN_MESSAGE_MAX_LENGTH`: then it is sent as components.
 
     Args:
         t: The strings of the message, localized for its guild.
@@ -290,6 +295,7 @@ def build_message(
         created_by_id: The member who created it.
         image: Its image, if any.
         image_filename: The filename of its image.
+        in_container: Whether to wrap it in a container.
 
     Returns:
         The message to send.
@@ -297,7 +303,7 @@ def build_message(
     """
     mentions = allowed_mentions(role_ids_to_mention)
     files = image_file(image, image_filename)
-    if not files:
+    if not files and not in_container:
         plain = build_plain_content(
             t=t,
             title=title,
@@ -316,6 +322,7 @@ def build_message(
         role_ids_to_mention=role_ids_to_mention,
         created_by_id=created_by_id,
         image_filename=image_filename if files else None,
+        in_container=in_container,
     )
     return ComponentsAnnouncement(view=view, files=files, allowed_mentions=mentions)
 
@@ -361,6 +368,7 @@ async def send_claimed(bot: discord.Client, announcement: Announcement, strings:
             created_by_id=announcement.created_by_id,
             image=await announcement.image.read(),
             image_filename=announcement.image_filename,
+            in_container=announcement.in_container,
         )
         channel = bot.get_partial_messageable(announcement.channel_id)
         match built:

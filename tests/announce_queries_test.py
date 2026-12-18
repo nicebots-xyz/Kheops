@@ -41,7 +41,9 @@ def _run[T](test: Callable[[], Awaitable[T]]) -> T:
     return asyncio.run(run())
 
 
-async def _create(*, scheduled_for: datetime | None = PAST, image: bytes | None = None) -> Announcement:
+async def _create(
+    *, scheduled_for: datetime | None = PAST, image: bytes | None = None, in_container: bool = False
+) -> Announcement:
     return await create_announcement(
         guild_id=GUILD_ID,
         channel_id=2,
@@ -51,12 +53,15 @@ async def _create(*, scheduled_for: datetime | None = PAST, image: bytes | None 
         role_ids_to_mention=[],
         image=image,
         image_filename="image.png" if image is not None else None,
+        in_container=in_container,
         scheduled_for=scheduled_for,
         created_by_id=3,
     )
 
 
-async def _update(announcement: Announcement, *, image: bytes | None = None) -> Announcement | None:
+async def _update(
+    announcement: Announcement, *, image: bytes | None = None, in_container: bool = False
+) -> Announcement | None:
     return await update_announcement(
         announcement.id,
         GUILD_ID,
@@ -65,6 +70,7 @@ async def _update(announcement: Announcement, *, image: bytes | None = None) -> 
         content="Content",
         footer=None,
         role_ids_to_mention=[],
+        in_container=in_container,
         scheduled_for=datetime.now(tz=UTC) + timedelta(days=1),
         image=image,
         image_filename="new.png" if image is not None else None,
@@ -147,6 +153,20 @@ def test_edit_replaces_image_only_when_given() -> None:
         assert replaced is not None
         assert (await replaced.image.read(), replaced.image_filename) == (b"new", "new.png")
         assert not await old_image.exists()
+
+    _run(test)
+
+
+def test_in_container_is_stored_and_edited() -> None:
+    """Test that whether an announcement is in a container is saved on creation and overwritten by an edit."""
+
+    async def test() -> None:
+        announcement = await _create(scheduled_for=datetime.now(tz=UTC) + timedelta(days=1), in_container=True)
+        assert (await Announcement.get(id=announcement.id)).in_container
+
+        edited = await _update(announcement, in_container=False)
+        assert edited is not None
+        assert not edited.in_container
 
     _run(test)
 
