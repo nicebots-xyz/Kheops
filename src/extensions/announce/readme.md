@@ -13,7 +13,8 @@ journalisée pour garder un historique consultable et dupliquable.
   champs pour une seule modale Discord) avec aperçu en direct. "Modifier le contenu" (titre,
   contenu, pied de page, image), un sélecteur de salon cible et un sélecteur de rôles à mentionner
   sont toujours visibles ; "Modifier la programmation" ouvre une petite modale date/heure.
-  "Aperçu" affiche le rendu final (éphémère) avant tout envoi réel.
+  "Conteneur" place toute l'annonce dans un conteneur. "Aperçu" affiche le rendu final
+  (éphémère) avant tout envoi réel.
 - **Instantané vs programmé** : les **admins** peuvent envoyer tout de suite (date/heure laissées
   vides) ou programmer. **Le reste du staff** (rôles configurables via `/announce-admin config`,
   même mécanique que `allowed_role_ids` côté `absence`) peut **uniquement programmer** — la
@@ -31,8 +32,10 @@ journalisée pour garder un historique consultable et dupliquable.
   et signature réunis) dépasse 4000 caractères. Le panneau l'affiche et bloque l'envoi, l'API
   répond 422.
 - **Format** : sans image, l'annonce part en message classique (mentions, titre `##`, contenu,
-  puis pied de page et signature en `-#`). Avec une image, ou si le texte dépasse les 2000
-  caractères d'un message classique, elle part en composants v2. Seuls les rôles choisis sont
+  puis pied de page et signature en `-#`). Avec une image, si le texte dépasse les 2000
+  caractères d'un message classique, ou si elle est mise dans un conteneur (`in_container`), elle
+  part en composants v2 ; avec `in_container`, tous ses composants sont regroupés dans un seul
+  conteneur. Seuls les rôles choisis sont
   mentionnés : ni `@everyone`, ni les membres cités, ni l'auteur de la signature.
 - **Programmation** : une boucle vérifie chaque minute les annonces `SCHEDULED` dont l'heure est
   passée et les envoie en parallèle (`AnnounceSchedulerCog`, même technique que la boucle de
@@ -86,12 +89,14 @@ Routes :
 - `POST /guilds/{guild_id}/announcements` : crée une annonce. En `multipart/form-data` (pas un
   corps JSON) puisqu'un upload d'image peut l'accompagner. `scheduled_for` absent = envoi
   immédiat tout de suite après création ; une valeur future = programmée (reprise par la boucle
-  planifiée) ; une valeur passée est refusée (422).
+  planifiée) ; une valeur passée est refusée (422). `in_container=true` met l'annonce dans un
+  conteneur (`false` par défaut, renvoyé dans chaque réponse).
 - `PUT /guilds/{guild_id}/announcements/{id}` : modifie une annonce encore `SCHEDULED` en place.
   Même format `multipart/form-data` que la création ; `scheduled_for` est ici obligatoire (une
   édition ne peut jamais transformer une annonce programmée en envoi instantané).
   `clear_image=true` retire l'image existante sans la remplacer ; un nouveau fichier `image` la
-  remplace ; absent des deux, l'image actuelle est conservée telle quelle.
+  remplace ; absent des deux, l'image actuelle est conservée telle quelle. `in_container` est
+  écrasé comme les autres champs (`false` s'il est absent).
 - `GET /guilds/{guild_id}/announcements/{id}/image` : l'image stockée, avec le type MIME déduit de
   son nom.
 - `DELETE /guilds/{guild_id}/announcements/{id}` : annule une annonce encore `SCHEDULED`.

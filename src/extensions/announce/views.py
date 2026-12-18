@@ -307,6 +307,7 @@ class AnnounceBuilderView(DesignerView):
         self.footer = source.footer if source else None
         self.channel_id = source.channel_id if source else None
         self.role_ids = list(source.role_ids_to_mention) if source else []
+        self.in_container = source.in_container if source else False
         #: An image picked in this panel, or copied from `prefill`. When editing, the stored image
         #: is only replaced if this is set.
         self.new_image = prefill_image if prefill else None
@@ -390,6 +391,11 @@ class AnnounceBuilderView(DesignerView):
                 _CallbackButton(t.edit_content, self.open_content, discord.ButtonStyle.primary),
                 _CallbackButton(t.edit_schedule, self.open_schedule, discord.ButtonStyle.primary),
                 _CallbackButton(t.preview, self.preview, discord.ButtonStyle.secondary),
+                _CallbackButton(
+                    t.container_on if self.in_container else t.container_off,
+                    self.toggle_container,
+                    discord.ButtonStyle.success if self.in_container else discord.ButtonStyle.secondary,
+                ),
             )
         )
         self.add_item(ActionRow[DesignerView](_ChannelPick(self)))
@@ -430,6 +436,10 @@ class AnnounceBuilderView(DesignerView):
     async def open_schedule(self, interaction: discord.Interaction) -> None:
         await interaction.response.send_modal(AnnounceScheduleModal(self))
 
+    async def toggle_container(self, interaction: discord.Interaction) -> None:
+        self.in_container = not self.in_container
+        await self.refresh(interaction)
+
     async def preview(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
         image = self.new_image
@@ -444,6 +454,7 @@ class AnnounceBuilderView(DesignerView):
             created_by_id=self.author_id,
             image=image,
             image_filename=self.image_filename,
+            in_container=self.in_container,
         )
         await interaction.followup.send(self.ctx.t.preview_label, ephemeral=True)
         match built:
@@ -494,6 +505,7 @@ class AnnounceBuilderView(DesignerView):
                 content=self.content,
                 footer=self.footer,
                 role_ids_to_mention=self.role_ids,
+                in_container=self.in_container,
                 scheduled_for=self.scheduled_for,
                 image=self.new_image,
                 image_filename=self.image_filename,
@@ -513,6 +525,7 @@ class AnnounceBuilderView(DesignerView):
             role_ids_to_mention=self.role_ids,
             image=self.new_image,
             image_filename=self.image_filename,
+            in_container=self.in_container,
             scheduled_for=self.scheduled_for,
             created_by_id=self.ctx.member_id,
         )

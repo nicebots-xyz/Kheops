@@ -46,6 +46,7 @@ async def create_announcement(
     role_ids_to_mention: list[int],
     image: bytes | None,
     image_filename: str | None,
+    in_container: bool,
     scheduled_for: datetime | None,
     created_by_id: int,
 ) -> Announcement:
@@ -60,6 +61,7 @@ async def create_announcement(
         role_ids_to_mention: The roles it pings.
         image: The image to attach, if any.
         image_filename: The sanitized filename of `image`.
+        in_container: Whether it is wrapped in a container.
         scheduled_for: When to send it, or `None` to send it right away.
         created_by_id: The member who created it.
 
@@ -77,6 +79,7 @@ async def create_announcement(
         footer=footer,
         role_ids_to_mention=role_ids_to_mention,
         image_filename=image_filename if image is not None else None,
+        in_container=in_container,
         scheduled_for=scheduled_for,
         status=AnnouncementStatus.SCHEDULED if scheduled_for is not None else AnnouncementStatus.SENDING,
         created_by_id=created_by_id,
@@ -203,6 +206,7 @@ async def update_announcement(
     content: str,
     footer: str | None,
     role_ids_to_mention: list[int],
+    in_container: bool,
     scheduled_for: datetime,
     image: bytes | None,
     image_filename: str | None,
@@ -218,6 +222,7 @@ async def update_announcement(
         content: Its content.
         footer: Its footer, if any.
         role_ids_to_mention: The roles it pings.
+        in_container: Whether it is wrapped in a container.
         scheduled_for: When to send it.
         image: A new image replacing the current one, or `None` to keep the current one.
         image_filename: The sanitized filename of `image`.
@@ -237,6 +242,7 @@ async def update_announcement(
         "content": content,
         "footer": footer,
         "role_ids_to_mention": role_ids_to_mention,
+        "in_container": in_container,
         "scheduled_for": scheduled_for,
         "updated_at": datetime.now(tz=UTC),
     }
