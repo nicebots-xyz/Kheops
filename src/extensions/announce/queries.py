@@ -113,18 +113,36 @@ async def due_announcement_ids(now: datetime, limit: int = MAX_DUE_PER_TICK) -> 
     )  # pyright: ignore[reportReturnType]
 
 
-async def list_announcements(guild_id: int, *, limit: int = MAX_HISTORY_DISPLAYED) -> list[Announcement]:
+async def list_announcements(
+    guild_id: int, *, limit: int = MAX_HISTORY_DISPLAYED, offset: int = 0
+) -> list[Announcement]:
     """List a guild's most recent announcements, newest first, whatever their status.
+
+    Ties on `created_at` are broken by ID, so pages never overlap or skip a row.
 
     Args:
         guild_id: The guild's ID.
         limit: The maximum number of announcements returned.
+        offset: The number of newer announcements skipped.
 
     Returns:
         The announcements.
 
     """
-    return await Announcement.filter(guild_id=guild_id).order_by("-created_at").limit(limit)
+    return await Announcement.filter(guild_id=guild_id).order_by("-created_at", "-id").offset(offset).limit(limit)
+
+
+async def count_announcements(guild_id: int) -> int:
+    """Count a guild's announcements, whatever their status.
+
+    Args:
+        guild_id: The guild's ID.
+
+    Returns:
+        The number of announcements.
+
+    """
+    return await Announcement.filter(guild_id=guild_id).count()
 
 
 async def claim_for_sending(announcement_id: UUID, guild_id: int | None = None) -> Announcement | None:
@@ -273,6 +291,7 @@ __all__ = (
     "MAX_HISTORY_DISPLAYED",
     "cancel_announcement",
     "claim_for_sending",
+    "count_announcements",
     "create_announcement",
     "due_announcement_ids",
     "fail_interrupted_sends",
