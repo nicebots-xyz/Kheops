@@ -85,7 +85,11 @@ refuserait est contrôlé, avec une erreur explicite :
 Routes :
 
 - `GET /guilds/{guild_id}/announcements` : liste des annonces récentes (ne renvoie pas l'image
-  elle-même, juste `has_image` — voir la route dédiée ci-dessous).
+  elle-même, juste `has_image` — voir la route dédiée ci-dessous). Paginée par `limit` (1 à 100,
+  10 par défaut) et `offset` (0 par défaut) en paramètres de requête, les plus récentes d'abord.
+  Le corps reste un tableau JSON : sans paramètre, la réponse est identique à avant. Les
+  métadonnées passent par les en-têtes `X-Total-Count` (nombre total d'annonces de la guilde) et
+  `Link` (RFC 8288, relations `next`/`prev`, présentes seulement si la page existe).
 - `POST /guilds/{guild_id}/announcements` : crée une annonce. En `multipart/form-data` (pas un
   corps JSON) puisqu'un upload d'image peut l'accompagner. `scheduled_for` absent = envoi
   immédiat tout de suite après création ; une valeur future = programmée (reprise par la boucle

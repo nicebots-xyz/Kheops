@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from src.database.models import (
     CONTENT_MAX_LENGTH_ANNOUNCEMENT,
@@ -30,7 +30,9 @@ from src.extensions.dashboard_api.auth import require_api_key
 
 from .logic import sanitize_image_filename
 from .queries import (
+    MAX_HISTORY_DISPLAYED,
     cancel_announcement,
+    count_announcements,
     create_announcement,
     get_or_create_settings,
     list_announcements,
@@ -53,6 +55,9 @@ Image = Annotated[UploadFile | None, File()]
 #: Optional, every route defaults it to `False` (FastAPI takes no default inside `Form()` under `Annotated`).
 InContainer = Annotated[bool, Form()]
 
+#: Largest page the list route serves.
+MAX_PAGE_SIZE = 100
+
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Announcement not found")
 
 
@@ -73,6 +78,29 @@ def _to_response(announcement: Announcement) -> AnnouncementResponse:
         created_at=announcement.created_at,
         sent_at=announcement.sent_at,
     )
+
+
+def _page_links(request: Request, *, limit: int, offset: int, total: int) -> str | None:
+    """Build an RFC 8288 `Link` header pointing to the neighbouring pages.
+
+    Args:
+        request: The list request, whose other query parameters are kept.
+        limit: The page size.
+        offset: The offset of the current page.
+        total: The number of announcements across all pages.
+
+    Returns:
+        The header value, or `None` when there is no other page.
+
+    """
+    links: list[str] = []
+    if offset + limit < total:
+        url = request.url.include_query_params(limit=limit, offset=offset + limit)
+        links.append(f'<{url}>; rel="next"')
+    if offset > 0:
+        url = request.url.include_query_params(limit=limit, offset=max(offset - limit, 0))
+        links.append(f'<{url}>; rel="prev"')
+    return ", ".join(links) or None
 
 
 def _unprocessable(field: str, message: str) -> HTTPException:
@@ -149,7 +177,7 @@ async def _read_image(image: UploadFile | None) -> tuple[bytes, str] | None:
     return data, filename
 
 
-def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfig") -> None:
+def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfig") -> None:  # noqa: PLR0915 - one router, each route is a few lines
     strings = cast("dict[str, RawTranslation]", config.get("translations") or {})
     router = APIRouter(prefix="/announce/v1", dependencies=[Depends(require_api_key)])
 
@@ -186,8 +214,36 @@ def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfi
             )
 
     @router.get("/guilds/{guild_id}/announcements")
-    async def list_announcements_route(guild_id: int) -> list[AnnouncementResponse]:
-        return [_to_response(a) for a in await list_announcements(guild_id)]
+    async def list_announcements_route(
+        guild_id: int,
+        request: Request,
+        response: Response,
+        limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = MAX_HISTORY_DISPLAYED,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> list[AnnouncementResponse]:
+        """List a guild's announcements, newest first, one page at a time.
+
+        The body stays a bare array, so callers that send no query parameters keep getting the
+        10 newest. The page metadata travels in headers: `X-Total-Count` and an RFC 8288 `Link`
+        with `next`/`prev` relations, the latter only when such a page exists.
+
+        Args:
+            guild_id: The guild's ID.
+            request: The incoming request, used to build the `Link` URLs.
+            response: The outgoing response, which receives the pagination headers.
+            limit: The page size.
+            offset: The number of newer announcements skipped.
+
+        Returns:
+            The page of announcements.
+
+        """
+        announcements = await list_announcements(guild_id, limit=limit, offset=offset)
+        total = await count_announcements(guild_id)
+        response.headers["X-Total-Count"] = str(total)
+        if links := _page_links(request, limit=limit, offset=offset, total=total):
+            response.headers["Link"] = links
+        return [_to_response(a) for a in announcements]
 
     @router.post("/guilds/{guild_id}/announcements", status_code=status.HTTP_201_CREATED)
     async def create_announcement_route(  # noqa: PLR0917 - one form field per parameter

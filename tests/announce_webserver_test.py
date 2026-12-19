@@ -53,7 +53,9 @@ def _app() -> FastAPI:
     return app
 
 
-async def _request(app: FastAPI, method: str, path: str, form: dict[str, str]) -> tuple[int, dict[str, object]]:
+async def _raw_request(
+    app: FastAPI, method: str, path: str, form: dict[str, str], query: dict[str, str] | None = None
+) -> tuple[int, dict[str, str], object]:
     """Send a url-encoded form to `app` over ASGI.
 
     Args:
@@ -61,9 +63,10 @@ async def _request(app: FastAPI, method: str, path: str, form: dict[str, str]) -
         method: The HTTP method.
         path: The path.
         form: The form fields.
+        query: The query parameters, if any.
 
     Returns:
-        The response status and JSON body.
+        The response status, headers and JSON body.
 
     """
     body = urlencode(form).encode()
@@ -75,7 +78,7 @@ async def _request(app: FastAPI, method: str, path: str, form: dict[str, str]) -
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
-        "query_string": b"",
+        "query_string": urlencode(query or {}).encode(),
         "root_path": "",
         "headers": [
             (b"content-type", b"application/x-www-form-urlencoded"),
@@ -95,7 +98,40 @@ async def _request(app: FastAPI, method: str, path: str, form: dict[str, str]) -
     await app(scope, receive, send)
     start = next(m for m in sent if m["type"] == "http.response.start")
     chunks = b"".join(cast("bytes", m.get("body", b"")) for m in sent if m["type"] == "http.response.body")
-    return cast("int", start["status"]), cast("dict[str, object]", json.loads(chunks))
+    headers = {k.decode(): v.decode() for k, v in cast("list[tuple[bytes, bytes]]", start["headers"])}
+    return cast("int", start["status"]), headers, json.loads(chunks)
+
+
+async def _request(app: FastAPI, method: str, path: str, form: dict[str, str]) -> tuple[int, dict[str, object]]:
+    """Send a url-encoded form to `app` over ASGI, expecting a JSON object back.
+
+    Args:
+        app: The app.
+        method: The HTTP method.
+        path: The path.
+        form: The form fields.
+
+    Returns:
+        The response status and JSON body.
+
+    """
+    status, _, body = await _raw_request(app, method, path, form)
+    return status, cast("dict[str, object]", body)
+
+
+async def _list(app: FastAPI, **query: str) -> tuple[int, dict[str, str], list[dict[str, object]]]:
+    """List the test guild's announcements.
+
+    Args:
+        app: The app.
+        **query: The query parameters.
+
+    Returns:
+        The response status, headers and JSON body.
+
+    """
+    status, headers, body = await _raw_request(app, "GET", f"/announce/v1/guilds/{GUILD_ID}/announcements", {}, query)
+    return status, headers, cast("list[dict[str, object]]", body)
 
 
 def _run(test: Callable[[FastAPI], Awaitable[None]]) -> None:
@@ -141,5 +177,85 @@ def test_in_container_can_be_set() -> None:
         status, created = await _request(app, "POST", path, _form(created_by_id="3", in_container="true"))
         assert status == 201, created
         assert created["in_container"] is True
+
+    _run(test)
+
+
+async def _create_many(app: FastAPI, count: int) -> list[str]:
+    """Create scheduled announcements one after the other.
+
+    Args:
+        app: The app.
+        count: How many to create.
+
+    Returns:
+        Their IDs, newest first.
+
+    """
+    ids: list[str] = []
+    for i in range(count):
+        status, created = await _request(
+            app, "POST", f"/announce/v1/guilds/{GUILD_ID}/announcements", _form(created_by_id="3", title=f"T{i}")
+        )
+        assert status == 201, created
+        ids.append(cast("str", created["id"]))
+    return ids[::-1]
+
+
+def test_list_without_parameters_is_unchanged() -> None:
+    """Test that a bare list call still returns an array of the 10 newest announcements."""
+
+    async def test(app: FastAPI) -> None:
+        ids = await _create_many(app, 12)
+        status, headers, body = await _list(app)
+        assert status == 200, body
+        assert [a["id"] for a in body] == ids[:10]
+        assert headers["x-total-count"] == "12"
+        assert 'rel="next"' in headers["link"]
+        assert 'rel="prev"' not in headers["link"]
+
+    _run(test)
+
+
+def test_list_pages_cover_every_announcement_once() -> None:
+    """Test that following `limit`/`offset` pages yields each announcement exactly once, in order."""
+
+    async def test(app: FastAPI) -> None:
+        ids = await _create_many(app, 5)
+        seen: list[object] = []
+        for offset in range(0, 6, 2):
+            status, headers, body = await _list(app, limit="2", offset=str(offset))
+            assert status == 200, body
+            assert headers["x-total-count"] == "5"
+            seen.extend(a["id"] for a in body)
+        assert seen == ids
+
+        _, headers, body = await _list(app, limit="2", offset="4")
+        assert len(body) == 1
+        assert headers["link"].endswith('rel="prev"')
+        assert "offset=2" in headers["link"]
+
+    _run(test)
+
+
+def test_list_without_other_page_has_no_link() -> None:
+    """Test that a single page sends no `Link` header and an empty guild a zero total."""
+
+    async def test(app: FastAPI) -> None:
+        _, headers, body = await _list(app)
+        assert body == []
+        assert headers["x-total-count"] == "0"
+        assert "link" not in headers
+
+    _run(test)
+
+
+def test_list_rejects_out_of_range_parameters() -> None:
+    """Test that a `limit` outside 1..100 or a negative `offset` is a 422."""
+
+    async def test(app: FastAPI) -> None:
+        for query in ({"limit": "0"}, {"limit": "101"}, {"offset": "-1"}):
+            status, _, _ = await _list(app, **query)
+            assert status == 422, query
 
     _run(test)
