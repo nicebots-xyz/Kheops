@@ -57,6 +57,7 @@ from .queries import (
     mark_left_staff,
 )
 from .schemas import (
+    ApplicationAnswers,
     ApplicationDetail,
     ApplicationImportRequest,
     ApplicationSubmitRequest,
@@ -64,7 +65,6 @@ from .schemas import (
     AssignRequest,
     EligibilityResponse,
     EventResponse,
-    FormSnapshot,
     ImageResponse,
     LeftStaffRequest,
     NoteCreateRequest,
@@ -107,7 +107,7 @@ def _summary(application: RecruitmentApplication) -> ApplicationSummary:
         status=application.status,
         primary_position=primary,
         secondary_positions=secondary,
-        scores=application.scores,
+        scores=application.scores.root,
         assigned_to_id=application.assigned_to_id,
         interview_at=application.interview_at,
         left_staff=application.left_staff,
@@ -123,8 +123,8 @@ async def _detail(application: RecruitmentApplication) -> ApplicationDetail:
     notes = await RecruitmentApplicationNote.filter(application_id=application.id).order_by("created_at")
     return ApplicationDetail(
         **_summary(application).model_dump(),
-        form_snapshot=FormSnapshot.model_validate(application.form_snapshot),
-        answers=application.answers,
+        form_snapshot=application.form_snapshot,
+        answers=application.answers.root,
         age_attested=application.age_attested,
         declared_tenure=application.declared_tenure,
         events=[
@@ -226,7 +226,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
                     {"errors": [f"unknown image {i}" for i in sorted(map(str, missing))]},
                 )
         settings = await get_or_create_settings(guild_id)
-        settings.form = payload.model_dump(mode="json")
+        settings.form = payload
         await settings.save(update_fields=["form", "updated_at"])
         return _settings_response(settings)
 
@@ -320,7 +320,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
                 primary_position_id=payload.primary_position_id,
                 secondary_position_ids=payload.secondary_position_ids,
                 form_snapshot=build_snapshot(positions, sections),
-                answers=answers,
+                answers=ApplicationAnswers(answers),
                 scores=score_sections(sections, answers),
                 age_attested=True,
             )
@@ -439,7 +439,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
             primary_position_id=payload.primary_position_id,
             secondary_position_ids=payload.secondary_position_ids,
             form_snapshot=build_snapshot(positions, sections),
-            answers=answers,
+            answers=ApplicationAnswers(answers),
             scores=score_sections(sections, answers),
             submitted_at=payload.submitted_at,
             declared_tenure=payload.declared_tenure,

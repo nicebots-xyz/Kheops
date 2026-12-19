@@ -26,7 +26,7 @@ from src.database.models import (
     RecruitmentSettings,
 )
 
-from .schemas import AnswerValue, RecruitmentForm, Scores
+from .schemas import ApplicationAnswers, ApplicationScores, FormSnapshot, RecruitmentForm
 
 
 class ActiveApplicationError(Exception):
@@ -52,7 +52,7 @@ async def get_or_create_settings(guild_id: int) -> RecruitmentSettings:
 
 
 def load_form(settings: RecruitmentSettings) -> RecruitmentForm:
-    return RecruitmentForm.model_validate(settings.form or {})
+    return settings.form
 
 
 async def find_active_application(
@@ -95,9 +95,9 @@ async def create_application(
     member_name: str,
     primary_position_id: str | None,
     secondary_position_ids: list[str],
-    form_snapshot: dict[str, object],
-    answers: dict[str, AnswerValue],
-    scores: Scores,
+    form_snapshot: FormSnapshot,
+    answers: ApplicationAnswers,
+    scores: ApplicationScores,
     age_attested: bool,
 ) -> RecruitmentApplication:
     """Create a candidate's application.
@@ -138,9 +138,9 @@ async def import_application(
     status: ApplicationStatus,
     primary_position_id: str | None,
     secondary_position_ids: list[str],
-    form_snapshot: dict[str, object],
-    answers: dict[str, AnswerValue],
-    scores: Scores,
+    form_snapshot: FormSnapshot,
+    answers: ApplicationAnswers,
+    scores: ApplicationScores,
     submitted_at: datetime,
     declared_tenure: str | None,
     note: str | None,

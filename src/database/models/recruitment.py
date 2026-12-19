@@ -7,9 +7,11 @@ from uuid import UUID
 
 from tortoise import fields
 from tortoise.models import Model
+from tortoise_extensions.pydantic import PydanticJSONField
 from tortoise_extensions.s3 import S3Field, S3Object
 
 from .guild import Guild
+from .recruitment_form import ApplicationAnswers, ApplicationScores, FormSnapshot, RecruitmentForm
 
 INTRO_MAX_LENGTH = 4000
 MEMBER_NAME_MAX_LENGTH = 100
@@ -66,9 +68,8 @@ class RecruitmentSettings(Model):
     dm_enabled: fields.Field[bool] = fields.BooleanField(default=True)
     intro: fields.Field[str] = fields.TextField(default="")
 
-    # The whole form (positions, sections, questions), validated by
-    # `src.extensions.recruitment.schemas.RecruitmentForm` and saved in one piece by the editor.
-    form: fields.Field[dict[str, object]] = fields.JSONField(default=dict)
+    # The whole form (positions, sections, questions), saved in one piece by the editor.
+    form: fields.Field[RecruitmentForm] = PydanticJSONField(RecruitmentForm, default=RecruitmentForm)  # pyright: ignore[reportAssignmentType]
     updated_at: fields.Field[datetime] = fields.DatetimeField(auto_now=True)
 
 
@@ -101,9 +102,9 @@ class RecruitmentApplication(Model):
 
     # Copy of the form as the candidate saw it (only the sections they answered), so editing the
     # form later never changes how an existing application reads or scores.
-    form_snapshot: fields.Field[dict[str, object]] = fields.JSONField(default=dict)
-    answers: fields.Field[dict[str, str | list[str] | int]] = fields.JSONField(default=dict)
-    scores: fields.Field[dict[str, dict[str, int]]] = fields.JSONField(default=dict)
+    form_snapshot: fields.Field[FormSnapshot] = PydanticJSONField(FormSnapshot, default=FormSnapshot)  # pyright: ignore[reportAssignmentType]
+    answers: fields.Field[ApplicationAnswers] = PydanticJSONField(ApplicationAnswers, default=ApplicationAnswers)  # pyright: ignore[reportAssignmentType]
+    scores: fields.Field[ApplicationScores] = PydanticJSONField(ApplicationScores, default=ApplicationScores)  # pyright: ignore[reportAssignmentType]
     age_attested: fields.Field[bool] = fields.BooleanField(default=False)
 
     assigned_to_id: fields.Field[int | None] = fields.BigIntField(null=True)  # pyright: ignore[reportAssignmentType]

@@ -10,6 +10,7 @@ from .schemas import (
     TEXT_ANSWER_MAX_LENGTH,
     TEXT_TYPES,
     AnswerValue,
+    ApplicationScores,
     EligibilityReason,
     FormPosition,
     FormQuestion,
@@ -17,7 +18,7 @@ from .schemas import (
     FormSnapshot,
     QuestionType,
     RecruitmentForm,
-    Scores,
+    ScoreBucket,
 )
 
 #: Score bucket of the sections every candidate answers.
@@ -184,24 +185,24 @@ def question_score(question: FormQuestion, answer: AnswerValue | None) -> tuple[
     return max(0, min(points, expected)), expected
 
 
-def score_sections(sections: list[FormSection], answers: dict[str, AnswerValue]) -> Scores:
+def score_sections(sections: list[FormSection], answers: dict[str, AnswerValue]) -> ApplicationScores:
     """Total score per position (common sections under `COMMON_SCORE_KEY`), unscored buckets left out."""
-    totals: Scores = {}
+    totals: dict[str, ScoreBucket] = {}
     for section in sections:
         key = section.position_id or COMMON_SCORE_KEY
         for question in section.questions:
             result = question_score(question, answers.get(question.id))
             if result is None:
                 continue
-            bucket = totals.setdefault(key, {"score": 0, "max": 0})
-            bucket["score"] += result[0]
-            bucket["max"] += result[1]
-    return totals
+            bucket = totals.setdefault(key, ScoreBucket(score=0, max=0))
+            bucket.score += result[0]
+            bucket.max += result[1]
+    return ApplicationScores(totals)
 
 
-def build_snapshot(positions: list[FormPosition], sections: list[FormSection]) -> dict[str, object]:
+def build_snapshot(positions: list[FormPosition], sections: list[FormSection]) -> FormSnapshot:
     """Freeze the part of the form a candidate answered, to store it in their application."""
-    return FormSnapshot(positions=positions, sections=sections).model_dump(mode="json")
+    return FormSnapshot(positions=positions, sections=sections)
 
 
 def eligible_from(joined_at: datetime | None, min_membership_days: int) -> datetime | None:

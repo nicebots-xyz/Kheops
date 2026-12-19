@@ -23,7 +23,6 @@ from src.log import logger as base_logger
 
 from .logic import COMMON_SCORE_KEY
 from .queries import add_event
-from .schemas import FormSnapshot
 
 logger = base_logger.getChild("recruitment")
 
@@ -52,15 +51,14 @@ STATUS_COLOURS: dict[ApplicationStatus, discord.Colour] = {
 
 def position_names(application: RecruitmentApplication) -> dict[str, str]:
     """Names of the positions an application was made for, as they were named at the time."""
-    snapshot = FormSnapshot.model_validate(application.form_snapshot)
-    return {position.id: position.name for position in snapshot.positions}
+    return {position.id: position.name for position in application.form_snapshot.positions}
 
 
 def _scores_line(application: RecruitmentApplication, names: dict[str, str]) -> str:
     parts: list[str] = []
-    for key, value in application.scores.items():
+    for key, value in application.scores.root.items():
         label = "Tronc commun" if key == COMMON_SCORE_KEY else names.get(key, key)
-        parts.append(f"{label} {value['score']}/{value['max']}")
+        parts.append(f"{label} {value.score}/{value.max}")
     return " · ".join(parts)
 
 

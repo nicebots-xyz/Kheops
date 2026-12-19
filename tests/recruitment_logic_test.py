@@ -173,8 +173,8 @@ def test_score_sections_groups_by_position() -> None:
     form = _form()
     sections = visible_sections(form, {"modo", "twitch"})
     scores = score_sections(sections, {"insult": ["sanction", "rules", "ban"], "live": "yes"})
-    assert scores == {"modo": {"score": 1, "max": 2}, "twitch": {"score": 1, "max": 1}}
-    assert COMMON_SCORE_KEY not in scores
+    assert scores.model_dump() == {"modo": {"score": 1, "max": 2}, "twitch": {"score": 1, "max": 1}}
+    assert COMMON_SCORE_KEY not in scores.root
 
 
 def test_eligibility_reasons() -> None:
