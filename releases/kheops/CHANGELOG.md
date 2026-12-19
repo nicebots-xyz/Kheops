@@ -1,9 +1,14 @@
----
-packages:
-  kheops: minor
----
+## kheops@0.2.0
 
-## Staff recruitment
+### Update to Botkit 0.4
+
+Kheops now runs on Botkit 0.4, with typed translations checked at startup and in CI.
+
+### French texts of /informations
+
+The `informations` extension used the `fr-FR` locale, which Discord never sends, so French members saw its English texts. It now uses `fr`.
+
+### Staff recruitment
 
 New `recruitment` extension, replacing the Google Form used to apply to the staff. It has no Discord command: the admin dashboard hosts the public application page and the staff pages, through new `dashboard_api` routes.
 
