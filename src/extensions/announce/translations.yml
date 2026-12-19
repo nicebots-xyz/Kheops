@@ -81,6 +81,12 @@ strings:
   preview:
     en-US: "Preview"
     fr: "Aperçu"
+  container_on:
+    en-US: "Container: on"
+    fr: "Conteneur : activé"
+  container_off:
+    en-US: "Container: off"
+    fr: "Conteneur : désactivé"
   preview_label:
     en-US: "Preview — this is not sent yet:"
     fr: "Aperçu — ce n'est pas encore envoyé :"

@@ -50,6 +50,8 @@ Content = Annotated[str, Form(min_length=1, max_length=CONTENT_MAX_LENGTH_ANNOUN
 Footer = Annotated[str | None, Form(max_length=FOOTER_MAX_LENGTH_ANNOUNCEMENT)]
 RoleIds = Annotated[list[int], Form(max_length=MAX_ROLES_TO_MENTION_ANNOUNCEMENT)]
 Image = Annotated[UploadFile | None, File()]
+#: Optional, every route defaults it to `False` (FastAPI takes no default inside `Form()` under `Annotated`).
+InContainer = Annotated[bool, Form()]
 
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Announcement not found")
 
@@ -63,6 +65,7 @@ def _to_response(announcement: Announcement) -> AnnouncementResponse:
         footer=announcement.footer,
         role_ids_to_mention=announcement.role_ids_to_mention,
         has_image=not announcement.image.is_empty,
+        in_container=announcement.in_container,
         scheduled_for=announcement.scheduled_for,
         status=announcement.status,
         message_id=announcement.message_id,
@@ -196,6 +199,7 @@ def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfi
         footer: Footer = None,
         role_ids_to_mention: RoleIds = [],  # noqa: B006 - FastAPI needs a literal default here  # pyright: ignore[reportCallInDefaultInitializer]
         scheduled_for: Annotated[datetime | None, Form()] = None,
+        in_container: InContainer = False,
         image: Image = None,
     ) -> AnnouncementResponse:
         _check_future(scheduled_for)
@@ -218,6 +222,7 @@ def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfi
             role_ids_to_mention=role_ids_to_mention,
             image=upload[0] if upload else None,
             image_filename=upload[1] if upload else None,
+            in_container=in_container,
             scheduled_for=scheduled_for,
             created_by_id=created_by_id,
         )
@@ -236,6 +241,7 @@ def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfi
         footer: Footer = None,
         role_ids_to_mention: RoleIds = [],  # noqa: B006 - FastAPI needs a literal default here  # pyright: ignore[reportCallInDefaultInitializer]
         clear_image: Annotated[bool, Form()] = False,
+        in_container: InContainer = False,
         image: Image = None,
     ) -> AnnouncementResponse:
         current = await Announcement.get_or_none(id=announcement_id, guild_id=guild_id)
@@ -260,6 +266,7 @@ def setup_webserver(app: FastAPI, bot: "discord.Client", config: "ExtensionConfi
             content=content,
             footer=footer or None,
             role_ids_to_mention=role_ids_to_mention,
+            in_container=in_container,
             scheduled_for=scheduled_for,
             image=upload[0] if upload else None,
             image_filename=upload[1] if upload else None,

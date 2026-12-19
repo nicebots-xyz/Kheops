@@ -58,6 +58,8 @@ class Announcement(Model):
 
     image: fields.Field[S3Object] = S3Field(null=True)
     image_filename: fields.Field[str | None] = fields.CharField(max_length=IMAGE_FILENAME_MAX_LENGTH, null=True)  # pyright: ignore[reportAssignmentType]
+    # Wraps the message in a components v2 container, so it is never sent as plain content.
+    in_container: fields.Field[bool] = fields.BooleanField(default=False)
 
     # `None` for an instant send, otherwise when the scheduler loop sends it.
     scheduled_for: fields.Field[datetime | None] = fields.DatetimeField(null=True)  # pyright: ignore[reportAssignmentType]
