@@ -34,6 +34,12 @@ from src.database.models.recruitment_form import (
     RecruitmentForm,
     ScoreBucket,
 )
+from src.database.models.recruitment_templates import (
+    DM_TEMPLATE_MAX_LENGTH,
+    STAFF_TEMPLATE_MAX_LENGTH,
+    RecruitmentTemplates,
+    SiteValues,
+)
 
 MAX_POSITIONS = 20
 
@@ -57,7 +63,22 @@ class SettingsResponse(BaseModel):
     dm_enabled: bool
     intro: str
     form: RecruitmentForm
+    templates: RecruitmentTemplates
     updated_at: datetime
+
+
+class TemplatesPreviewRequest(BaseModel):
+    """Templates to try out (not saved) on an application, the most recent one by default."""
+
+    templates: RecruitmentTemplates
+    application_id: UUID | None = None
+
+
+class TemplatesPreviewResponse(BaseModel):
+    application_id: UUID
+    staff_message: str
+    #: Rendered DM per step, `None` when that step sends no DM.
+    dms: dict[str, str | None]
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -141,6 +162,10 @@ class ApplicationSummary(BaseModel):
     left_staff: bool
     left_staff_at: datetime | None
     imported: bool
+    #: Values the dashboard keeps on the application (`{site_<key>}` in the staff message).
+    site_values: dict[str, str]
+    staff_channel_id: int | None
+    staff_message_id: int | None
     submitted_at: datetime
     updated_at: datetime
 
@@ -176,6 +201,54 @@ class StatusUpdateRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=EVENT_REASON_MAX_LENGTH_RECRUITMENT)
     #: Send the candidate the DM matching the new status (when DMs are enabled in the settings).
     notify: bool = True
+    #: Personal word for the candidate, `{message}` in the DM (unlike `reason`, which stays staff-only).
+    candidate_message: str | None = Field(default=None, max_length=EVENT_REASON_MAX_LENGTH_RECRUITMENT)
+
+
+class SiteValuesRequest(BaseModel):
+    """Replace every value the dashboard keeps on an application."""
+
+    values: SiteValues
+
+
+class DirectMessageRequest(_NotBlank):
+    """A free DM from the staff to the candidate, recorded in the application's history."""
+
+    actor_id: int
+    content: str = Field(min_length=1, max_length=DM_TEMPLATE_MAX_LENGTH)
+
+    @field_validator("content")
+    @classmethod
+    def _content_not_blank(cls, value: str) -> str:
+        return cls._strip_required(value)
+
+
+class DirectMessageResponse(BaseModel):
+    sent: bool
+
+
+class SiteEventRequest(BaseModel):
+    """An event the dashboard records in the application's history (`type` is its own name for it)."""
+
+    actor_id: int | None
+    type: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
+    data: dict[str, str | None] = Field(default_factory=dict, max_length=20)
+
+
+class StaffMessageRequest(_NotBlank):
+    """A free message the dashboard posts in the staff channel (reminders, summaries...)."""
+
+    content: str = Field(min_length=1, max_length=STAFF_TEMPLATE_MAX_LENGTH)
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+    @field_validator("content")
+    @classmethod
+    def _content_not_blank(cls, value: str) -> str:
+        return cls._strip_required(value)
+
+
+class StaffMessageResponse(BaseModel):
+    message_id: int | None
 
 
 class AssignRequest(BaseModel):
@@ -215,6 +288,8 @@ __all__ = (
     "ApplicationSubmitRequest",
     "ApplicationSummary",
     "AssignRequest",
+    "DirectMessageRequest",
+    "DirectMessageResponse",
     "EligibilityReason",
     "EligibilityResponse",
     "EventResponse",
@@ -230,9 +305,17 @@ __all__ = (
     "PositionRef",
     "QuestionType",
     "RecruitmentForm",
+    "RecruitmentTemplates",
     "ScoreBucket",
     "SettingsResponse",
     "SettingsUpdateRequest",
+    "SiteEventRequest",
+    "SiteValues",
+    "SiteValuesRequest",
+    "StaffMessageRequest",
+    "StaffMessageResponse",
     "StatusUpdateRequest",
+    "TemplatesPreviewRequest",
+    "TemplatesPreviewResponse",
     "WithdrawRequest",
 )

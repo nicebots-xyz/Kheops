@@ -6,13 +6,17 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
+from src.database.models import ApplicationStatus
+from src.database.models.recruitment_templates import STATUS_KEYS, RecruitmentTemplates
 from src.extensions.recruitment.logic import (
     COMMON_SCORE_KEY,
     FormValidationError,
     choose_positions,
     clean_answers,
     eligibility_reasons,
+    lead_ids_for,
     question_score,
+    render_template,
     score_sections,
     visible_sections,
 )
@@ -194,3 +198,37 @@ def test_eligibility_reasons() -> None:
         EligibilityReason.CLOSED,
         EligibilityReason.ACTIVE_APPLICATION,
     ]
+
+
+def test_render_template_drops_empty_lines() -> None:
+    template = "Titre {a}\nScore : {b}\n{c} {d}\nReste {inconnu}\nFin"
+    text = render_template(template, {"a": "x", "b": "", "c": "", "d": ""})
+    assert text == "Titre x\nReste {inconnu}\nFin"
+
+
+def test_lead_ids_for_keeps_order_without_duplicates() -> None:
+    form = RecruitmentForm.model_validate(
+        {
+            "positions": [
+                {"id": "a", "name": "A", "lead_ids": [1, 2]},
+                {"id": "b", "name": "B", "lead_ids": [2, 3]},
+                {"id": "c", "name": "C", "lead_ids": [4]},
+            ]
+        }
+    )
+    assert lead_ids_for(form, ["b", "a"]) == [1, 2, 3]
+
+
+def test_templates_validation() -> None:
+    assert set(STATUS_KEYS) == {status.value for status in ApplicationStatus}
+    templates = RecruitmentTemplates.model_validate({"staff_message": "{site_avis} {statut}"})
+    assert templates.status_labels["accepted"] == "Acceptée"
+    for bad in (
+        {"staff_message": "{nope}"},
+        {"dms": {"accepted": "{site_avis}"}},
+        {"status_colours": {"new": "violet"}},
+        {"status_labels": {"unknown": "x"}},
+        {"staff_mention_ids": [1, 1]},
+    ):
+        with pytest.raises(ValidationError):
+            RecruitmentTemplates.model_validate(bad)

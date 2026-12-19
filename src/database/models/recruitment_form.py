@@ -22,6 +22,7 @@ MAX_OPTIONS_PER_QUESTION = 25
 MAX_IMAGES_PER_QUESTION = 5
 TEXT_ANSWER_MAX_LENGTH = 4000
 MIN_CHOICE_OPTIONS = 2
+MAX_LEADS_PER_POSITION = 10
 
 #: An identifier chosen by the editor (letters, digits, `-` and `_`), stable across form edits.
 FormId = Annotated[str, Field(min_length=1, max_length=ID_MAX_LENGTH, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -90,6 +91,8 @@ class FormPosition(BaseModel):
     is_open: bool = True
     allow_primary: bool = True
     allow_secondary: bool = True
+    #: Members in charge of this position, mentioned in the staff message of its applications.
+    lead_ids: list[int] = Field(default_factory=list, max_length=MAX_LEADS_PER_POSITION)
 
 
 class RecruitmentForm(BaseModel):
@@ -146,6 +149,7 @@ class ApplicationScores(RootModel[dict[str, ScoreBucket]]):
 __all__ = (
     "CHOICE_TYPES",
     "ID_MAX_LENGTH",
+    "MAX_LEADS_PER_POSITION",
     "TEXT_ANSWER_MAX_LENGTH",
     "TEXT_TYPES",
     "AnswerValue",

@@ -24,6 +24,7 @@ from src.database.models import (
     IMAGE_EXTENSIONS_RECRUITMENT,
     IMAGE_FILENAME_MAX_LENGTH_RECRUITMENT,
     IMAGE_MAX_SIZE_RECRUITMENT,
+    ApplicationEventKind,
     ApplicationStatus,
     RecruitmentApplication,
     RecruitmentApplicationEvent,
@@ -44,9 +45,10 @@ from .logic import (
     score_sections,
     visible_sections,
 )
-from .notify import dm_text, position_names, send_dm, sync_staff_message
+from .notify import dm_text, position_names, post_staff_message, send_dm, staff_message_text, sync_staff_message
 from .queries import (
     ActiveApplicationError,
+    add_event,
     assign_application,
     change_status,
     create_application,
@@ -63,6 +65,8 @@ from .schemas import (
     ApplicationSubmitRequest,
     ApplicationSummary,
     AssignRequest,
+    DirectMessageRequest,
+    DirectMessageResponse,
     EligibilityResponse,
     EventResponse,
     ImageResponse,
@@ -71,9 +75,16 @@ from .schemas import (
     NoteResponse,
     PositionRef,
     RecruitmentForm,
+    RecruitmentTemplates,
     SettingsResponse,
     SettingsUpdateRequest,
+    SiteEventRequest,
+    SiteValuesRequest,
+    StaffMessageRequest,
+    StaffMessageResponse,
     StatusUpdateRequest,
+    TemplatesPreviewRequest,
+    TemplatesPreviewResponse,
     WithdrawRequest,
 )
 
@@ -113,6 +124,9 @@ def _summary(application: RecruitmentApplication) -> ApplicationSummary:
         left_staff=application.left_staff,
         left_staff_at=application.left_staff_at,
         imported=application.imported,
+        site_values=application.site_values.root,
+        staff_channel_id=application.staff_channel_id,
+        staff_message_id=application.staff_message_id,
         submitted_at=application.submitted_at,
         updated_at=application.updated_at,
     )
@@ -143,6 +157,7 @@ def _settings_response(settings: RecruitmentSettings) -> SettingsResponse:
         dm_enabled=settings.dm_enabled,
         intro=settings.intro,
         form=load_form(settings),
+        templates=settings.templates,
         updated_at=settings.updated_at,
     )
 
@@ -179,12 +194,17 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
             raise _NOT_FOUND
         return application
 
-    async def notify_status(application: RecruitmentApplication, *, notify: bool) -> None:
+    async def notify_status(
+        application: RecruitmentApplication, *, notify: bool, message: str | None = None, actor_id: int | None = None
+    ) -> None:
         settings = await get_or_create_settings(application.guild_id)
         await sync_staff_message(bot, application, settings, dashboard_url)
-        text = dm_text(application, dashboard_url)
+        text = dm_text(application, settings.templates, dashboard_url, message=message)
         if notify and settings.dm_enabled and text is not None:
-            await send_dm(bot, application, text)
+            await send_dm(bot, application, text, actor_id=actor_id)
+
+    async def refresh_staff_message(application: RecruitmentApplication) -> None:
+        await sync_staff_message(bot, application, await get_or_create_settings(application.guild_id), dashboard_url)
 
     # --- Settings and form ---
 
@@ -229,6 +249,50 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         settings.form = payload
         await settings.save(update_fields=["form", "updated_at"])
         return _settings_response(settings)
+
+    @router.put("/guilds/{guild_id}/templates")
+    async def update_templates(guild_id: int, payload: RecruitmentTemplates) -> SettingsResponse:
+        """Replace the staff message, mentions, status names and colours, and DM texts."""
+        guild = bot.get_guild(guild_id)
+        if guild is not None:
+            missing = [role_id for role_id in payload.staff_mention_role_ids if guild.get_role(role_id) is None]
+            if missing:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    {"errors": [f"unknown role {role_id}" for role_id in missing]},
+                )
+        settings = await get_or_create_settings(guild_id)
+        settings.templates = payload
+        await settings.save(update_fields=["templates", "updated_at"])
+        return _settings_response(settings)
+
+    @router.post("/guilds/{guild_id}/templates/preview")
+    async def preview_templates(guild_id: int, payload: TemplatesPreviewRequest) -> TemplatesPreviewResponse:
+        """Render templates (not saved) on an application, the most recent one by default. Sends nothing."""
+        if payload.application_id is not None:
+            application = await get_application(guild_id, payload.application_id)
+        else:
+            application = await RecruitmentApplication.filter(guild_id=guild_id).order_by("-submitted_at").first()
+            if application is None:
+                raise _NOT_FOUND
+        settings = await get_or_create_settings(guild_id)
+        settings.templates = payload.templates  # never saved, only used to render
+        dms: dict[str, str | None] = {
+            "received": dm_text(application, payload.templates, dashboard_url, submitted=True)
+        }
+        current = application.status
+        try:
+            # Render each status's DM on this application, in memory only (never saved).
+            for status_value in ApplicationStatus:
+                application.status = status_value
+                dms[status_value.value] = dm_text(application, payload.templates, dashboard_url)
+        finally:
+            application.status = current
+        return TemplatesPreviewResponse(
+            application_id=application.id,
+            staff_message=staff_message_text(application, settings, dashboard_url),
+            dms=dms,
+        )
 
     @router.post("/guilds/{guild_id}/images", status_code=status.HTTP_201_CREATED)
     async def upload_image(guild_id: int, image: Annotated[UploadFile, File()]) -> ImageResponse:
@@ -329,7 +393,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
                 status.HTTP_409_CONFLICT, f"Member already has active application {e.existing.id}"
             ) from e
         await sync_staff_message(bot, application, settings, dashboard_url)
-        text = dm_text(application, dashboard_url, submitted=True)
+        text = dm_text(application, settings.templates, dashboard_url, submitted=True)
         if settings.dm_enabled and text is not None:
             await send_dm(bot, application, text)
         return await _detail(application)
@@ -342,7 +406,8 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         if application.status not in ACTIVE_STATUSES_RECRUITMENT:
             raise HTTPException(status.HTTP_409_CONFLICT, "Application is already closed")
         await change_status(application, ApplicationStatus.WITHDRAWN, actor_id=payload.member_id)
-        await notify_status(application, notify=False)
+        # Sends the "withdrawn" DM if the dashboard set one (empty by default).
+        await notify_status(application, notify=True)
         return await _detail(application)
 
     # --- Staff side ---
@@ -382,8 +447,11 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
             actor_id=payload.actor_id,
             interview_at=payload.interview_at,
             reason=payload.reason,
+            candidate_message=payload.candidate_message,
         )
-        await notify_status(application, notify=payload.notify)
+        await notify_status(
+            application, notify=payload.notify, message=payload.candidate_message, actor_id=payload.actor_id
+        )
         return await _detail(application)
 
     @router.post("/guilds/{guild_id}/applications/{application_id}/assign")
@@ -392,6 +460,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         if payload.assigned_to_id == application.assigned_to_id:
             raise HTTPException(status.HTTP_409_CONFLICT, "Application is already assigned this way")
         await assign_application(application, payload.assigned_to_id, actor_id=payload.actor_id)
+        await refresh_staff_message(application)  # for `{assigne}`
         return await _detail(application)
 
     @router.post("/guilds/{guild_id}/applications/{application_id}/notes", status_code=status.HTTP_201_CREATED)
@@ -412,6 +481,57 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         await mark_left_staff(application, actor_id=payload.actor_id, left_at=payload.left_at, reason=payload.reason)
         await notify_status(application, notify=False)
         return await _detail(application)
+
+    @router.put("/guilds/{guild_id}/applications/{application_id}/site-values")
+    async def set_site_values(guild_id: int, application_id: UUID, payload: SiteValuesRequest) -> ApplicationDetail:
+        """Replace the dashboard's own values on an application and refresh its staff message."""
+        application = await get_application(guild_id, application_id)
+        application.site_values = payload.values
+        await application.save(update_fields=["site_values", "updated_at"])
+        await refresh_staff_message(application)
+        return await _detail(application)
+
+    @router.post("/guilds/{guild_id}/applications/{application_id}/staff-message/refresh")
+    async def refresh_message(guild_id: int, application_id: UUID) -> ApplicationDetail:
+        """Re-render the staff message with the current settings (posting it if it was never sent)."""
+        application = await get_application(guild_id, application_id)
+        await refresh_staff_message(application)
+        return await _detail(application)
+
+    @router.post("/guilds/{guild_id}/applications/{application_id}/dm")
+    async def direct_message(
+        guild_id: int, application_id: UUID, payload: DirectMessageRequest
+    ) -> DirectMessageResponse:
+        """Send the candidate a free DM written on the dashboard, recorded in the history."""
+        application = await get_application(guild_id, application_id)
+        sent = await send_dm(bot, application, payload.content, actor_id=payload.actor_id)
+        if sent:
+            await add_event(
+                application, ApplicationEventKind.DM_SENT, actor_id=payload.actor_id, data={"content": payload.content}
+            )
+        return DirectMessageResponse(sent=sent)
+
+    @router.post("/guilds/{guild_id}/applications/{application_id}/events", status_code=status.HTTP_201_CREATED)
+    async def site_event(guild_id: int, application_id: UUID, payload: SiteEventRequest) -> ApplicationDetail:
+        """Record an event of the dashboard's own (`data.type` holds its name) in the history."""
+        application = await get_application(guild_id, application_id)
+        await add_event(
+            application,
+            ApplicationEventKind.SITE,
+            actor_id=payload.actor_id,
+            data={**payload.data, "type": payload.type},
+        )
+        return await _detail(application)
+
+    @router.post("/guilds/{guild_id}/staff-messages", status_code=status.HTTP_201_CREATED)
+    async def staff_message(guild_id: int, payload: StaffMessageRequest) -> StaffMessageResponse:
+        """Post a free message in the staff channel (reminders, summaries). `message_id` is null on failure."""
+        settings = await get_or_create_settings(guild_id)
+        if settings.staff_channel_id is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "No staff channel set")
+        return StaffMessageResponse(
+            message_id=await post_staff_message(bot, settings, payload.content, colour=payload.colour)
+        )
 
     @router.post("/guilds/{guild_id}/applications/import", status_code=status.HTTP_201_CREATED)
     async def import_route(guild_id: int, payload: ApplicationImportRequest) -> ApplicationDetail:
