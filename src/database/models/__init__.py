@@ -75,6 +75,42 @@ from .channel_note import (
 )
 from .dormeur import Dormeur
 from .guild import Guild
+from .recruitment import (
+    ACTIVE_STATUSES as ACTIVE_STATUSES_RECRUITMENT,
+)
+from .recruitment import (
+    DECLARED_TENURE_MAX_LENGTH as DECLARED_TENURE_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    EVENT_REASON_MAX_LENGTH as EVENT_REASON_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    IMAGE_EXTENSIONS as IMAGE_EXTENSIONS_RECRUITMENT,
+)
+from .recruitment import (
+    IMAGE_FILENAME_MAX_LENGTH as IMAGE_FILENAME_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    IMAGE_MAX_SIZE as IMAGE_MAX_SIZE_RECRUITMENT,
+)
+from .recruitment import (
+    INTRO_MAX_LENGTH as INTRO_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    MEMBER_NAME_MAX_LENGTH as MEMBER_NAME_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    NOTE_MAX_LENGTH as NOTE_MAX_LENGTH_RECRUITMENT,
+)
+from .recruitment import (
+    ApplicationEventKind,
+    ApplicationStatus,
+    RecruitmentApplication,
+    RecruitmentApplicationEvent,
+    RecruitmentApplicationNote,
+    RecruitmentImage,
+    RecruitmentSettings,
+)
 from .staff_stats import (
     DEFAULT_ET_SUBSTITUTION_PENALTY,
     StaffMemberRoleOverride,
@@ -87,21 +123,30 @@ from .staff_stats import (
 from .user import User
 
 __all__ = [
+    "ACTIVE_STATUSES_RECRUITMENT",
     "AVAILABILITY_NOTE_MAX_LENGTH_ABSENCE",
     "CONTENT_MAX_LENGTH_ANNOUNCEMENT",
     "CONTENT_MAX_LENGTH_CHANNEL_NOTE",
+    "DECLARED_TENURE_MAX_LENGTH_RECRUITMENT",
     "DEFAULT_ET_SUBSTITUTION_PENALTY",
     "EMOJI_MAX_LENGTH_AUTO_REACT",
+    "EVENT_REASON_MAX_LENGTH_RECRUITMENT",
     "FOOTER_MAX_LENGTH_ANNOUNCEMENT",
     "FOOTER_MAX_LENGTH_CHANNEL_NOTE",
     "HEADER_MAX_LENGTH_CHANNEL_NOTE",
     "IMAGE_EXTENSIONS_ANNOUNCEMENT",
+    "IMAGE_EXTENSIONS_RECRUITMENT",
     "IMAGE_FILENAME_MAX_LENGTH_ANNOUNCEMENT",
+    "IMAGE_FILENAME_MAX_LENGTH_RECRUITMENT",
     "IMAGE_MAX_SIZE_ANNOUNCEMENT",
+    "IMAGE_MAX_SIZE_RECRUITMENT",
+    "INTRO_MAX_LENGTH_RECRUITMENT",
     "MAX_ALLOWED_ROLES_ANNOUNCEMENT",
     "MAX_ROLES_TO_MENTION_ANNOUNCEMENT",
     "MAX_RULES_PER_CHANNEL_AUTO_REACT",
+    "MEMBER_NAME_MAX_LENGTH_RECRUITMENT",
     "MESSAGE_TEXT_MAX_LENGTH_ANNOUNCEMENT",
+    "NOTE_MAX_LENGTH_RECRUITMENT",
     "REASON_MAX_LENGTH_ABSENCE",
     "SLOTS_PER_DAY_CHANNEL_NOTE",
     "SLOTS_PER_WEEK_CHANNEL_NOTE",
@@ -112,6 +157,8 @@ __all__ = [
     "AnnounceSettings",
     "Announcement",
     "AnnouncementStatus",
+    "ApplicationEventKind",
+    "ApplicationStatus",
     "AutoReact",
     "AutoReactCriterion",
     "AutoReactMatchMode",
@@ -119,6 +166,11 @@ __all__ = [
     "ChannelNoteEvery",
     "Dormeur",
     "Guild",
+    "RecruitmentApplication",
+    "RecruitmentApplicationEvent",
+    "RecruitmentApplicationNote",
+    "RecruitmentImage",
+    "RecruitmentSettings",
     "StaffMemberRoleOverride",
     "StaffMessageEvent",
     "StaffQuotaMode",
