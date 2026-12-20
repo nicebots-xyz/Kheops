@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from src.database.models import InformationsMessage, InformationsSection, InformationsTexts
 from src.extensions.dashboard_api.auth import require_api_key
 
-from .cog import COG_NAME, MessageTooLongError, RefreshResult, SendCog
+from .cog import MessageTooLongError, RefreshResult, SendCog, find_cog
 
 if TYPE_CHECKING:
     from src.startup.types import ExtensionConfig
@@ -49,12 +49,12 @@ def _too_long(e: MessageTooLongError) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": [str(e)], "length": e.length})
 
 
-def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig") -> None:  # noqa: ARG001 - no config used
+def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig") -> None:  # noqa: ARG001, PLR0915 - no config used, one router whose routes are short
     router = APIRouter(prefix="/informations/v1", dependencies=[Depends(require_api_key)])
 
     def cog() -> SendCog:
-        found = bot.get_cog(COG_NAME)
-        if not isinstance(found, SendCog):
+        found = find_cog(bot)
+        if found is None:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The informations extension is not loaded")
         return found
 

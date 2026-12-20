@@ -57,7 +57,7 @@ class InformationsMessage(Model):
     channel_id: fields.Field[int | None] = fields.BigIntField(null=True)  # pyright: ignore[reportAssignmentType]
     message_id: fields.Field[int | None] = fields.BigIntField(null=True)  # pyright: ignore[reportAssignmentType]
     #: `InformationsSection` values shown in the message.
-    sections: fields.Field[list[str]] = fields.JSONField(default=list)  # pyright: ignore[reportAssignmentType]
+    sections: fields.Field[list[str]] = fields.JSONField(default=list)
     texts: fields.Field[InformationsTexts] = PydanticJSONField(InformationsTexts, default=InformationsTexts)  # pyright: ignore[reportAssignmentType]
     updated_at: fields.Field[datetime] = fields.DatetimeField(auto_now=True)
 

@@ -68,10 +68,10 @@ class SendCog(discord.Cog):
     def strings(self) -> InformationsSendCommandStrings:
         """Texts of the message in the default locale, for edits made outside a command."""
         translations = cast("i18n.classes.Translatable", getattr(self.informations_send, "translations"))  # noqa: B009 - set by the i18n loader
-        return cast("InformationsSendCommandStrings", i18n.apply_locale(translations, None))
+        return cast("InformationsSendCommandStrings", cast("object", i18n.apply_locale(translations, None)))
 
     def default_texts(self, strings: InformationsSendCommandStrings | None = None) -> dict[str, str]:
-        """The texts used when none is edited, keyed like `InformationsTexts`."""
+        """Return the texts used when none is edited, keyed like `InformationsTexts`."""
         strings = strings or self.strings()
         return {
             name: str(getattr(strings, name)).replace("{bot.user.mention}", BOT_PLACEHOLDER)
@@ -79,7 +79,7 @@ class SendCog(discord.Cog):
         }
 
     def texts(self, edited: InformationsTexts, strings: InformationsSendCommandStrings | None = None) -> dict[str, str]:
-        """The texts to show: the edited ones, the defaults for the others, `{bot}` filled in."""
+        """Return the texts to show: the edited ones, the defaults for the others, `{bot}` filled in."""
         mention = self.bot.user.mention if self.bot.user is not None else ""
         overrides = {name: value for name, value in edited.model_dump().items() if value is not None}
         merged = {**self.default_texts(strings), **overrides}
@@ -102,7 +102,7 @@ class SendCog(discord.Cog):
     async def edited_texts(
         self, guild_id: int, strings: InformationsSendCommandStrings | None = None
     ) -> dict[str, str]:
-        """The texts to show for a guild: its edited texts over the defaults."""
+        """Return the texts to show for a guild: its edited texts over the defaults."""
         linked = await InformationsMessage.get_or_none(guild_id=guild_id)
         return self.texts(linked.texts if linked is not None else InformationsTexts(), strings)
 
@@ -206,8 +206,18 @@ class SendCog(discord.Cog):
         if not isinstance(channel, discord.TextChannel):
             return RefreshResult.CHANNEL_MISSING
         sections = [InformationsSection(s) for s in linked.sections if s in InformationsSection]
+        return await self._edit(guild_id, channel, sections, self.texts(linked.texts), linked.message_id)
+
+    async def _edit(
+        self,
+        guild_id: int,
+        channel: discord.TextChannel,
+        sections: Collection[InformationsSection],
+        texts: dict[str, str],
+        message_id: int,
+    ) -> RefreshResult:
         try:
-            await self.send(guild_id, channel, sections, self.texts(linked.texts), message_id=linked.message_id)
+            await self.send(guild_id, channel, sections, texts, message_id=message_id)
         except MessageTooLongError:
             return RefreshResult.TOO_LONG
         except discord.NotFound:
@@ -283,6 +293,12 @@ class SendCog(discord.Cog):
         await ctx.respond(ctx.translations.message_sent, ephemeral=True)
 
 
+def find_cog(bot: discord.Client) -> SendCog | None:
+    """Return the loaded `SendCog`, `None` when the extension is not loaded."""
+    cog = bot.get_cog(COG_NAME) if isinstance(bot, discord.Bot) else None
+    return cog if isinstance(cog, SendCog) else None
+
+
 async def refresh_informations_message(bot: discord.Client, guild_id: int) -> RefreshResult:
     """Rebuild a guild's information message, e.g. after the recruitment form changed.
 
@@ -290,8 +306,8 @@ async def refresh_informations_message(bot: discord.Client, guild_id: int) -> Re
         What happened. `NOT_LINKED` too when the `informations` extension is not loaded.
 
     """
-    cog = bot.get_cog(COG_NAME)
-    if not isinstance(cog, SendCog):
+    cog = find_cog(bot)
+    if cog is None:
         return RefreshResult.NOT_LINKED
     return await cog.refresh(guild_id)
 

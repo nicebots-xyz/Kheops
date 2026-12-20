@@ -51,7 +51,7 @@ class _FakeBot:
 
 
 def _strings() -> "InformationsSendCommandStrings":
-    return cast("InformationsSendCommandStrings", Strings(DEFAULTS))
+    return cast("InformationsSendCommandStrings", cast("object", Strings(DEFAULTS)))
 
 
 def _run(test: Callable[[SendCog], Awaitable[None]]) -> None:
