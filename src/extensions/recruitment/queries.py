@@ -193,6 +193,7 @@ async def change_status(
     actor_id: int | None,
     interview_at: datetime | None = None,
     reason: str | None = None,
+    candidate_message: str | None = None,
 ) -> None:
     """Move an application to `status`, recording who did it and why in its history."""
     previous = application.status
@@ -206,6 +207,8 @@ async def change_status(
         data: dict[str, str | None] = {"from": previous.value, "to": status.value}
         if reason:
             data["reason"] = reason
+        if candidate_message:
+            data["candidate_message"] = candidate_message
         if status == ApplicationStatus.INTERVIEW and interview_at is not None:
             data["interview_at"] = interview_at.isoformat()
         await add_event(application, ApplicationEventKind.STATUS_CHANGED, actor_id=actor_id, data=data, using_db=conn)

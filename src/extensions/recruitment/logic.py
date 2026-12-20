@@ -3,7 +3,10 @@
 
 """Pure recruitment rules (no DB, no Discord), shared by the HTTP routes and the tests."""
 
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
+
+from src.database.models.recruitment_templates import PLACEHOLDER_PATTERN
 
 from .schemas import (
     CHOICE_TYPES,
@@ -237,6 +240,32 @@ def eligibility_reasons(
     return reasons
 
 
+def render_template(template: str, values: Mapping[str, str]) -> str:
+    """Fill a message template, dropping each line whose placeholders all come out empty.
+
+    Unknown placeholders are left as they are (templates are checked on save, this only guards
+    against a template saved before a placeholder was renamed).
+    """
+    lines: list[str] = []
+    for line in template.splitlines():
+        names = PLACEHOLDER_PATTERN.findall(line)
+        if names and all(name in values and not values[name].strip() for name in names):
+            continue
+        rendered = PLACEHOLDER_PATTERN.sub(lambda m: values.get(m.group(1), m.group(0)), line)
+        lines.append(rendered.rstrip())
+    return "\n".join(lines).strip()
+
+
+def lead_ids_for(form: RecruitmentForm, position_ids: Iterable[str]) -> list[int]:
+    """Leads of the given positions, in position order and without duplicates."""
+    wanted = set(position_ids)
+    leads: list[int] = []
+    for position in form.positions:
+        if position.id in wanted:
+            leads += [lead for lead in position.lead_ids if lead not in leads]
+    return leads
+
+
 __all__ = (
     "COMMON_SCORE_KEY",
     "FormValidationError",
@@ -245,7 +274,9 @@ __all__ = (
     "clean_answers",
     "eligibility_reasons",
     "eligible_from",
+    "lead_ids_for",
     "question_score",
+    "render_template",
     "score_sections",
     "visible_sections",
 )

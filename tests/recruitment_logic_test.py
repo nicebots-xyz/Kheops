@@ -6,13 +6,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
+from src.database.models import ApplicationStatus
+from src.database.models.recruitment_form import FormPosition
+from src.database.models.recruitment_templates import STATUS_KEYS, InfoTemplates, RecruitmentTemplates
 from src.extensions.recruitment.logic import (
     COMMON_SCORE_KEY,
     FormValidationError,
     choose_positions,
     clean_answers,
     eligibility_reasons,
+    lead_ids_for,
     question_score,
+    render_template,
     score_sections,
     visible_sections,
 )
@@ -194,3 +199,58 @@ def test_eligibility_reasons() -> None:
         EligibilityReason.CLOSED,
         EligibilityReason.ACTIVE_APPLICATION,
     ]
+
+
+def test_render_template_drops_empty_lines() -> None:
+    template = "Titre {a}\nScore : {b}\n{c} {d}\nReste {inconnu}\nFin"
+    text = render_template(template, {"a": "x", "b": "", "c": "", "d": ""})
+    assert text == "Titre x\nReste {inconnu}\nFin"
+
+
+def test_lead_ids_for_keeps_order_without_duplicates() -> None:
+    form = RecruitmentForm.model_validate(
+        {
+            "positions": [
+                {"id": "a", "name": "A", "lead_ids": [1, 2]},
+                {"id": "b", "name": "B", "lead_ids": [2, 3]},
+                {"id": "c", "name": "C", "lead_ids": [4]},
+            ]
+        }
+    )
+    assert lead_ids_for(form, ["b", "a"]) == [1, 2, 3]
+
+
+def test_templates_validation() -> None:
+    assert set(STATUS_KEYS) == {status.value for status in ApplicationStatus}
+    templates = RecruitmentTemplates.model_validate({"staff_message": "{site_avis} {statut}"})
+    assert templates.status_labels["accepted"] == "Acceptée"
+    for bad in (
+        {"staff_message": "{nope}"},
+        {"dms": {"accepted": "{site_avis}"}},
+        {"status_colours": {"new": "violet"}},
+        {"status_labels": {"unknown": "x"}},
+        {"staff_mention_ids": [1, 1]},
+        {"info": {"text": "{lien}"}},
+        {"info": {"position_line": "{statut}"}},
+    ):
+        with pytest.raises(ValidationError):
+            RecruitmentTemplates.model_validate(bad)
+
+
+def test_info_section_lists_open_positions() -> None:
+    templates = InfoTemplates(text="Recrute :\n{postes}\n{mis_a_jour}", closed_text="Fermé {mis_a_jour}")
+    positions = [
+        FormPosition(id="mod", name="Modérateur", openings=5),
+        FormPosition(id="anim", name="Animateur", openings=1),
+        FormPosition(id="dev", name="Développeur"),
+        FormPosition(id="hm", name="Happy Manager", openings=3, is_open=False),
+    ]
+    assert templates.render(is_open=True, positions=positions, updated_at="hier") == (
+        "Recrute :\n- **Modérateur** (5 postes)\n- **Animateur** (1 poste)\n- **Développeur**\nhier"
+    )
+    assert templates.render(is_open=False, positions=positions, updated_at="hier") == "Fermé hier"
+    assert templates.render(is_open=True, positions=positions[3:], updated_at="hier") == "Fermé hier"
+    hidden = InfoTemplates(closed_text="")
+    assert hidden.render(is_open=False, positions=positions, updated_at="hier") is None
+    with pytest.raises(ValidationError):
+        FormPosition(id="mod", name="Modérateur", openings=0)

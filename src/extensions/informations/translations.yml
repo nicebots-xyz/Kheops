@@ -57,26 +57,6 @@ info_reusable_strings: &info_reusable_strings
       - <@&829696005833621534> (60h)
 
       Vous pouvez afficher vos statistiques dans <#573182754410201088> en utilisant la commande </stats user:1025501230044286982>.
-  recruiting_text:
-    en-US: |
-      ## Recrutement
-
-      Le serveur **Les Frères Poulain** recrute :
-      - **Modérateurs** Discord ({mods} postes)
-      - **Animateurs** Discord ({anim} postes)
-      - **Happy Managers** Discord ({happymanager} postes)
-      - **Modérateurs Twitch** ({twitchmoderator} postes)
-      - **Staff Technique** ({technical} postes)
-
-      - Recrutement sur Discord et Twitch selon le rôle
-
-      **Processus:**
-      - Candidature en ligne obligatoire
-      - Entretien vocal sur Discord pour les profils retenus
-
-      **https://kheops.stackrio.fr/recrutement**
-
-      Dernière mise à jour : {last_updated_at}
   self_text:
     en-US: |
       ## Bot Discord
@@ -139,8 +119,8 @@ commands:
           en-US: "recruiting"
           fr: "recrutement"
         description:
-          en-US: "Sends the recruiting information section."
-          fr: "Envoie la section de recrutement."
+          en-US: "Sends the recruiting section, kept up to date from the dashboard."
+          fr: "Envoie la section de recrutement, tenue à jour depuis le panel."
       self_text:
         name:
           en-US: "self_text"
@@ -148,41 +128,6 @@ commands:
         description:
           en-US: "Sends the information about the bot section."
           fr: "Envoie la section d'informations à propos du bot."
-      recruiting_num_mods:
-        name:
-          en-US: "recruiting_num_mods"
-          fr: "recruiting_num_mods"
-        description:
-          en-US: "Number of moderator positions currently open for recruiting."
-          fr: "Nombre de postes de modérateur actuellement ouverts pour le recrutement."
-      recruiting_num_anim:
-        name:
-          en-US: "recruiting_num_anim"
-          fr: "recruiting_num_anim"
-        description:
-          en-US: "Number of animator positions currently open for recruiting."
-          fr: "Nombre de postes d'animateur actuellement ouverts pour le recrutement."
-      recruiting_num_happymanager:
-        name:
-          en-US: "recruiting_num_happymanager"
-          fr: "recruiting_num_happymanager"
-        description:
-          en-US: "Number of happy manager positions currently open for recruiting."
-          fr: "Nombre de postes de happy manager actuellement ouverts pour le recrutement."
-      recruiting_num_twitchmoderator:
-        name:
-          en-US: "recruiting_num_twitchmoderator"
-          fr: "recruiting_num_twitchmoderator"
-        description:
-          en-US: "Number of Twitch moderator positions currently open for recruiting."
-          fr: "Nombre de postes de modérateur Twitch actuellement ouverts pour le recrutement."
-      recruiting_num_technical:
-        name:
-          en-US: "recruiting_num_technical"
-          fr: "recruiting_num_technical"
-        description:
-          en-US: "Number of technical staff positions currently open for recruiting."
-          fr: "Nombre de postes staff technique actuellement ouverts pour le recrutement."
       message_url:
         name:
           en-US: "message_url"
@@ -195,6 +140,9 @@ commands:
       message_sent:
         en-US: "Information section sent successfully."
         fr: "Section d'informations envoyée avec succès."
+      message_too_long:
+        en-US: "The message is {length} characters long, over Discord's limit of 4000. Shorten its texts from the dashboard."
+        fr: "Le message fait {length} caractères, au-delà de la limite de 4000 de Discord. Raccourcis ses textes depuis le panel."
 
   informations:
     name:

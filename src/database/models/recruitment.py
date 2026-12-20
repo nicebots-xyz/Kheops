@@ -12,6 +12,7 @@ from tortoise_extensions.s3 import S3Field, S3Object
 
 from .guild import Guild
 from .recruitment_form import ApplicationAnswers, ApplicationScores, FormSnapshot, RecruitmentForm
+from .recruitment_templates import RecruitmentTemplates, SiteValues
 
 INTRO_MAX_LENGTH = 4000
 MEMBER_NAME_MAX_LENGTH = 100
@@ -54,6 +55,10 @@ class ApplicationEventKind(StrEnum):
     ASSIGNED = "assigned"
     LEFT_STAFF = "left_staff"
     DM_FAILED = "dm_failed"
+    #: A free DM the staff sent the candidate from the dashboard (`data.content`).
+    DM_SENT = "dm_sent"
+    #: An event the dashboard records itself (`data.type` says which), shown in the history.
+    SITE = "site"
 
 
 class RecruitmentSettings(Model):
@@ -70,6 +75,10 @@ class RecruitmentSettings(Model):
 
     # The whole form (positions, sections, questions), saved in one piece by the editor.
     form: fields.Field[RecruitmentForm] = PydanticJSONField(RecruitmentForm, default=RecruitmentForm)  # pyright: ignore[reportAssignmentType]
+    # Staff message, fixed mentions and DM texts; `{}` in the database means "all defaults".
+    templates: fields.Field[RecruitmentTemplates] = PydanticJSONField(  # pyright: ignore[reportAssignmentType]
+        RecruitmentTemplates, default=RecruitmentTemplates
+    )
     updated_at: fields.Field[datetime] = fields.DatetimeField(auto_now=True)
 
 
@@ -119,6 +128,9 @@ class RecruitmentApplication(Model):
 
     staff_channel_id: fields.Field[int | None] = fields.BigIntField(null=True)  # pyright: ignore[reportAssignmentType]
     staff_message_id: fields.Field[int | None] = fields.BigIntField(null=True)  # pyright: ignore[reportAssignmentType]
+    # Free values the dashboard keeps on the application (e.g. its reviewers' opinions), shown in
+    # the staff message through `{site_<key>}` placeholders.
+    site_values: fields.Field[SiteValues] = PydanticJSONField(SiteValues, default=SiteValues)  # pyright: ignore[reportAssignmentType]
 
     submitted_at: fields.Field[datetime] = fields.DatetimeField()
     updated_at: fields.Field[datetime] = fields.DatetimeField(auto_now=True)

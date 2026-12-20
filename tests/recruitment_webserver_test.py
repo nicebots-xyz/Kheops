@@ -26,6 +26,8 @@ STAFF_CHANNEL_ID = 10
 CANDIDATE_ID = 100
 NEWCOMER_ID = 101
 RECRUITER_ID = 200
+LEAD_ID = 300
+ROLE_ID = 400
 WHY = "Je veux aider la communauté à rester agréable."
 
 type _Message = MutableMapping[str, object]
@@ -35,6 +37,7 @@ type _Json = dict[str, object]
 @dataclass
 class _FakeMessage:
     id: int
+    kwargs: dict[str, object] = field(default_factory=dict)
     edits: int = 0
 
     async def edit(self, **_kwargs: object) -> None:
@@ -45,8 +48,8 @@ class _FakeMessage:
 class _FakeChannel:
     sent: list[_FakeMessage] = field(default_factory=list)
 
-    async def send(self, **_kwargs: object) -> _FakeMessage:
-        message = _FakeMessage(id=1000 + len(self.sent))
+    async def send(self, **kwargs: object) -> _FakeMessage:
+        message = _FakeMessage(id=1000 + len(self.sent), kwargs=kwargs)
         self.sent.append(message)
         return message
 
@@ -58,7 +61,7 @@ class _FakeChannel:
 class _FakeUser:
     dms: list[str] = field(default_factory=list)
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str, **_kwargs: object) -> None:
         self.dms.append(text)
 
 
@@ -70,6 +73,10 @@ class _FakeMember:
 @dataclass
 class _FakeGuild:
     members: dict[int, _FakeMember]
+    role_ids: frozenset[int] = frozenset({ROLE_ID})
+
+    def get_role(self, role_id: int) -> object | None:
+        return object() if role_id in self.role_ids else None
 
     def get_member(self, member_id: int) -> _FakeMember | None:
         return self.members.get(member_id)
@@ -102,6 +109,9 @@ class _FakeBot:
 
     def get_user(self, _user_id: int) -> _FakeUser:
         return self.user
+
+    def get_cog(self, _name: str) -> None:
+        return None  # the `informations` extension is not loaded
 
 
 FORM: _Json = {
@@ -215,8 +225,9 @@ def _submission(member_id: int = CANDIDATE_ID, **extra: object) -> _Json:
 
 def test_full_candidate_flow() -> None:
     async def test(app: FastAPI, bot: _FakeBot) -> None:
-        status, _ = await _request(app, "PUT", f"{BASE}/form", FORM)
+        status, saved = await _request(app, "PUT", f"{BASE}/form", FORM)
         assert status == 200
+        assert saved["info_message"] == "not_linked"
 
         status, eligibility = await _request(app, "GET", f"{BASE}/eligibility?member_id={CANDIDATE_ID}")
         assert status == 200
@@ -316,5 +327,84 @@ def test_import_keeps_history() -> None:
         status, listed = await _request(app, "GET", f"{BASE}/applications?status=accepted")
         assert status == 200
         assert len(cast("list[object]", cast("object", listed))) == 1
+
+    _run(test)
+
+
+def _kinds(detail: _Json) -> list[object]:
+    return [cast("_Json", event)["kind"] for event in cast("list[object]", detail["events"])]
+
+
+def test_templates_and_dashboard_routes() -> None:
+    async def test(app: FastAPI, bot: _FakeBot) -> None:
+        form = json.loads(json.dumps(FORM))
+        form["positions"][0]["lead_ids"] = [LEAD_ID, RECRUITER_ID]
+        status, _ = await _request(app, "PUT", f"{BASE}/form", form)
+        assert status == 200
+
+        templates: _Json = {
+            "staff_message": "Candidature {pseudo}\nAvis : {site_avis}\n{responsables} {mentions}\n{lien}",
+            "staff_mention_ids": [RECRUITER_ID],
+            "staff_mention_role_ids": [ROLE_ID],
+            "status_labels": {"reviewing": "À l'étude"},
+            "dms": {"received": "", "reviewing": "{pseudo} : {statut}. {message}"},
+        }
+        status, body = await _request(app, "PUT", f"{BASE}/templates", templates | {"staff_mention_role_ids": [1]})
+        assert status == 422, body
+        status, body = await _request(app, "PUT", f"{BASE}/templates", templates | {"staff_message": "{inconnu}"})
+        assert status == 422, body
+        status, settings = await _request(app, "PUT", f"{BASE}/templates", templates)
+        assert status == 200, settings
+        saved = cast("_Json", settings["templates"])
+        assert cast("_Json", saved["status_labels"])["new"] == "Nouvelle"  # defaults fill the gaps
+
+        status, created = await _request(app, "POST", f"{BASE}/applications", _submission())
+        assert status == 201, created
+        assert bot.user.dms == []  # the "received" DM is switched off
+        assert "allowed_mentions" in bot.channel.sent[0].kwargs
+        app_path = f"{BASE}/applications/{created['id']}"
+
+        status, preview = await _request(app, "POST", f"{BASE}/templates/preview", {"templates": templates})
+        assert status == 200, preview
+        staff_text = cast("str", preview["staff_message"])
+        # The site value isn't set yet, so its line is dropped. A lead also in the fixed mentions is pinged once.
+        assert "Avis" not in staff_text
+        assert staff_text.count(f"<@{RECRUITER_ID}>") == 1
+        assert f"<@{LEAD_ID}> <@{RECRUITER_ID}> <@&{ROLE_ID}>" in staff_text
+        assert cast("_Json", preview["dms"])["accepted"] is not None
+
+        status, detail = await _request(app, "PUT", f"{app_path}/site-values", {"values": {"avis": "favorable"}})
+        assert status == 200, detail
+        assert detail["site_values"] == {"avis": "favorable"}
+        _, preview = await _request(app, "POST", f"{BASE}/templates/preview", {"templates": templates})
+        assert "Avis : favorable" in cast("str", preview["staff_message"])
+        status, _ = await _request(app, "PUT", f"{app_path}/site-values", {"values": {"Bad Key": "x"}})
+        assert status == 422
+
+        status, detail = await _request(
+            app,
+            "POST",
+            f"{app_path}/status",
+            {"actor_id": RECRUITER_ID, "status": "reviewing", "candidate_message": "Merci !"},
+        )
+        assert status == 200, detail
+        assert bot.user.dms == ["Candidat : À l'étude. Merci !"]
+
+        status, sent = await _request(app, "POST", f"{app_path}/dm", {"actor_id": RECRUITER_ID, "content": "Bonjour"})
+        assert status == 200
+        assert sent == {"sent": True}
+        assert bot.user.dms[-1] == "Bonjour"
+
+        status, detail = await _request(
+            app, "POST", f"{app_path}/events", {"actor_id": LEAD_ID, "type": "review", "data": {"verdict": "favorable"}}
+        )
+        assert status == 201, detail
+        assert _kinds(detail)[-2:] == ["dm_sent", "site"]
+
+        status, posted = await _request(
+            app, "POST", f"{BASE}/staff-messages", {"content": "Rappel", "colour": "#ff0000"}
+        )
+        assert status == 201, posted
+        assert posted["message_id"] is not None
 
     _run(test)
