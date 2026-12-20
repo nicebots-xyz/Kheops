@@ -7,7 +7,8 @@ import pytest
 from pydantic import ValidationError
 
 from src.database.models import ApplicationStatus
-from src.database.models.recruitment_templates import STATUS_KEYS, RecruitmentTemplates
+from src.database.models.recruitment_form import FormPosition
+from src.database.models.recruitment_templates import STATUS_KEYS, InfoTemplates, RecruitmentTemplates
 from src.extensions.recruitment.logic import (
     COMMON_SCORE_KEY,
     FormValidationError,
@@ -229,6 +230,27 @@ def test_templates_validation() -> None:
         {"status_colours": {"new": "violet"}},
         {"status_labels": {"unknown": "x"}},
         {"staff_mention_ids": [1, 1]},
+        {"info": {"text": "{lien}"}},
+        {"info": {"position_line": "{statut}"}},
     ):
         with pytest.raises(ValidationError):
             RecruitmentTemplates.model_validate(bad)
+
+
+def test_info_section_lists_open_positions() -> None:
+    templates = InfoTemplates(text="Recrute :\n{postes}\n{mis_a_jour}", closed_text="Fermé {mis_a_jour}")
+    positions = [
+        FormPosition(id="mod", name="Modérateur", openings=5),
+        FormPosition(id="anim", name="Animateur", openings=1),
+        FormPosition(id="dev", name="Développeur"),
+        FormPosition(id="hm", name="Happy Manager", openings=3, is_open=False),
+    ]
+    assert templates.render(is_open=True, positions=positions, updated_at="hier") == (
+        "Recrute :\n- **Modérateur** (5 postes)\n- **Animateur** (1 poste)\n- **Développeur**\nhier"
+    )
+    assert templates.render(is_open=False, positions=positions, updated_at="hier") == "Fermé hier"
+    assert templates.render(is_open=True, positions=positions[3:], updated_at="hier") == "Fermé hier"
+    hidden = InfoTemplates(closed_text="")
+    assert hidden.render(is_open=False, positions=positions, updated_at="hier") is None
+    with pytest.raises(ValidationError):
+        FormPosition(id="mod", name="Modérateur", openings=0)

@@ -110,6 +110,9 @@ class _FakeBot:
     def get_user(self, _user_id: int) -> _FakeUser:
         return self.user
 
+    def get_cog(self, _name: str) -> None:
+        return None  # the `informations` extension is not loaded
+
 
 FORM: _Json = {
     "positions": [
@@ -222,8 +225,9 @@ def _submission(member_id: int = CANDIDATE_ID, **extra: object) -> _Json:
 
 def test_full_candidate_flow() -> None:
     async def test(app: FastAPI, bot: _FakeBot) -> None:
-        status, _ = await _request(app, "PUT", f"{BASE}/form", FORM)
+        status, saved = await _request(app, "PUT", f"{BASE}/form", FORM)
         assert status == 200
+        assert saved["info_message"] == "not_linked"
 
         status, eligibility = await _request(app, "GET", f"{BASE}/eligibility?member_id={CANDIDATE_ID}")
         assert status == 200

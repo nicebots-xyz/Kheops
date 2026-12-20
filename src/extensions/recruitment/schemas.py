@@ -65,6 +65,8 @@ class SettingsResponse(BaseModel):
     form: RecruitmentForm
     templates: RecruitmentTemplates
     updated_at: datetime
+    #: After a change: how updating the information message went (`informations` extension's `RefreshResult`).
+    info_message: str | None = None
 
 
 class TemplatesPreviewRequest(BaseModel):
@@ -79,6 +81,8 @@ class TemplatesPreviewResponse(BaseModel):
     staff_message: str
     #: Rendered DM per step, `None` when that step sends no DM.
     dms: dict[str, str | None]
+    #: The recruiting section of the information message, `None` when it is hidden.
+    info: str | None = None
 
 
 class SettingsUpdateRequest(BaseModel):

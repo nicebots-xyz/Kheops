@@ -75,6 +75,8 @@ from .channel_note import (
 )
 from .dormeur import Dormeur
 from .guild import Guild
+from .informations import MESSAGE_TEXT_MAX_LENGTH as MESSAGE_TEXT_MAX_LENGTH_INFORMATIONS
+from .informations import InformationsMessage, InformationsSection, InformationsTexts
 from .recruitment import (
     ACTIVE_STATUSES as ACTIVE_STATUSES_RECRUITMENT,
 )
@@ -146,6 +148,7 @@ __all__ = [
     "MAX_RULES_PER_CHANNEL_AUTO_REACT",
     "MEMBER_NAME_MAX_LENGTH_RECRUITMENT",
     "MESSAGE_TEXT_MAX_LENGTH_ANNOUNCEMENT",
+    "MESSAGE_TEXT_MAX_LENGTH_INFORMATIONS",
     "NOTE_MAX_LENGTH_RECRUITMENT",
     "REASON_MAX_LENGTH_ABSENCE",
     "SLOTS_PER_DAY_CHANNEL_NOTE",
@@ -166,6 +169,9 @@ __all__ = [
     "ChannelNoteEvery",
     "Dormeur",
     "Guild",
+    "InformationsMessage",
+    "InformationsSection",
+    "InformationsTexts",
     "RecruitmentApplication",
     "RecruitmentApplicationEvent",
     "RecruitmentApplicationNote",

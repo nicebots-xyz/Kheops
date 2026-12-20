@@ -8,28 +8,19 @@ from typing import Protocol, final, override
 
 
 @final
-class InformationsSendCommandRecruitingText(str):
-    __slots__ = ()
-
-    @override
-    def format(
-        self,
-        *,
-        mods: object,
-        anim: object,
-        happymanager: object,
-        twitchmoderator: object,
-        technical: object,
-        last_updated_at: object,
-    ) -> str: ...
-
-
-@final
 class InformationsSendCommandSelfText(str):
     __slots__ = ()
 
     @override
     def format(self, *, bot: object) -> str: ...
+
+
+@final
+class InformationsSendCommandMessageTooLong(str):
+    __slots__ = ()
+
+    @override
+    def format(self, *, length: object) -> str: ...
 
 
 class InformationsSendCommandStrings(Protocol):
@@ -52,30 +43,13 @@ class InformationsSendCommandStrings(Protocol):
     def activity_roles_voice(self) -> str: ...
 
     @property
-    def recruiting_text(self) -> InformationsSendCommandRecruitingText: ...
-
-    @property
     def self_text(self) -> InformationsSendCommandSelfText: ...
 
     @property
     def message_sent(self) -> str: ...
 
-
-@final
-class InformationsCommandRecruitingText(str):
-    __slots__ = ()
-
-    @override
-    def format(
-        self,
-        *,
-        mods: object,
-        anim: object,
-        happymanager: object,
-        twitchmoderator: object,
-        technical: object,
-        last_updated_at: object,
-    ) -> str: ...
+    @property
+    def message_too_long(self) -> InformationsSendCommandMessageTooLong: ...
 
 
 @final
@@ -104,9 +78,6 @@ class InformationsCommandStrings(Protocol):
 
     @property
     def activity_roles_voice(self) -> str: ...
-
-    @property
-    def recruiting_text(self) -> InformationsCommandRecruitingText: ...
 
     @property
     def self_text(self) -> InformationsCommandSelfText: ...

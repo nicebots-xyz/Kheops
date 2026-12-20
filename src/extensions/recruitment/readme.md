@@ -26,7 +26,9 @@ n'écrit aucun texte en dur : tout ce qu'il envoie vient de ces réglages.
 Un document JSON validé par `schemas.RecruitmentForm` et enregistré d'un bloc :
 
 - `positions` : postes (`id`, `name`, `description`, `is_open`, `allow_primary`, `allow_secondary`,
-  `lead_ids`). `lead_ids` : responsables du poste, mentionnés par `{responsables}` dans le message staff.
+  `lead_ids`, `openings`). `lead_ids` : responsables du poste, mentionnés par `{responsables}` dans le
+  message staff. `openings` : nombre de places recherchées (1 à 99, ou `null` pour ne pas l'afficher),
+  repris dans la section Recrutement du salon d'informations.
   Le candidat choisit un poste principal facultatif et des postes complémentaires, au moins un en tout.
 - `sections` : affichées dans l'ordre de la liste. `position_id: null` pour une section commune,
   sinon la section n'apparaît qu'aux candidats ayant choisi ce poste.
@@ -69,6 +71,15 @@ l'enregistrement.
 - `dms` : un DM par étape (`received`, puis un par statut). Texte vide = pas de DM pour cette étape
   (par défaut : réception, entretien, essai, acceptation, refus). Variables : `pseudo`, `postes`,
   `statut`, `date_entretien`, `message` (mot du staff joint au changement de statut), `lien`.
+
+- `info` : section Recrutement du message d'informations (extension `informations`). `text` (variables
+  `{postes}` et `{mis_a_jour}`), `closed_text` quand le recrutement est fermé ou qu'aucun poste n'est
+  ouvert (vide = section masquée), `position_line` et `position_line_no_count` (variables `{poste}`,
+  `{places}`, `{nombre}`), `one_opening` et `many_openings` (texte de `{places}`, variable `{nombre}`).
+
+Chaque enregistrement des réglages, du formulaire ou des textes reconstruit le message d'informations
+s'il est rattaché. Le champ `info_message` de la réponse dit comment ça s'est passé (`updated`,
+`not_linked`, `message_missing`, `too_long`...). L'aperçu renvoie aussi la section dans `info`.
 
 `POST /templates/preview` rend des textes non enregistrés sur une candidature existante, sans rien
 envoyer, pour l'aperçu du panel.

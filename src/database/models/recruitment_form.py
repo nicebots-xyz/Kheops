@@ -23,6 +23,7 @@ MAX_IMAGES_PER_QUESTION = 5
 TEXT_ANSWER_MAX_LENGTH = 4000
 MIN_CHOICE_OPTIONS = 2
 MAX_LEADS_PER_POSITION = 10
+MAX_OPENINGS = 99
 
 #: An identifier chosen by the editor (letters, digits, `-` and `_`), stable across form edits.
 FormId = Annotated[str, Field(min_length=1, max_length=ID_MAX_LENGTH, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -93,6 +94,8 @@ class FormPosition(BaseModel):
     allow_secondary: bool = True
     #: Members in charge of this position, mentioned in the staff message of its applications.
     lead_ids: list[int] = Field(default_factory=list, max_length=MAX_LEADS_PER_POSITION)
+    #: How many people are sought, shown in the information channel. `None` shows the position without a count.
+    openings: int | None = Field(default=None, ge=1, le=MAX_OPENINGS)
 
 
 class RecruitmentForm(BaseModel):
@@ -150,6 +153,7 @@ __all__ = (
     "CHOICE_TYPES",
     "ID_MAX_LENGTH",
     "MAX_LEADS_PER_POSITION",
+    "MAX_OPENINGS",
     "TEXT_ANSWER_MAX_LENGTH",
     "TEXT_TYPES",
     "AnswerValue",

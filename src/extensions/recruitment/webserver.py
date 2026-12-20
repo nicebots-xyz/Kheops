@@ -33,6 +33,7 @@ from src.database.models import (
     RecruitmentSettings,
 )
 from src.extensions.dashboard_api.auth import require_api_key
+from src.extensions.informations import refresh_informations_message
 
 from .config import RecruitmentConfig
 from .logic import (
@@ -149,7 +150,7 @@ async def _detail(application: RecruitmentApplication) -> ApplicationDetail:
     )
 
 
-def _settings_response(settings: RecruitmentSettings) -> SettingsResponse:
+def _settings_response(settings: RecruitmentSettings, *, info_message: str | None = None) -> SettingsResponse:
     return SettingsResponse(
         is_open=settings.is_open,
         staff_channel_id=settings.staff_channel_id,
@@ -159,6 +160,7 @@ def _settings_response(settings: RecruitmentSettings) -> SettingsResponse:
         form=load_form(settings),
         templates=settings.templates,
         updated_at=settings.updated_at,
+        info_message=info_message,
     )
 
 
@@ -206,6 +208,11 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
     async def refresh_staff_message(application: RecruitmentApplication) -> None:
         await sync_staff_message(bot, application, await get_or_create_settings(application.guild_id), dashboard_url)
 
+    async def saved(settings: RecruitmentSettings) -> SettingsResponse:
+        """Answer a settings change, after updating the recruiting section of the information message."""
+        result = await refresh_informations_message(bot, settings.guild_id)
+        return _settings_response(settings, info_message=result.value)
+
     # --- Settings and form ---
 
     @router.get("/guilds/{guild_id}/settings")
@@ -230,7 +237,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         await settings.save(
             update_fields=["is_open", "staff_channel_id", "min_membership_days", "dm_enabled", "intro", "updated_at"]
         )
-        return _settings_response(settings)
+        return await saved(settings)
 
     @router.put("/guilds/{guild_id}/form")
     async def update_form(guild_id: int, payload: RecruitmentForm) -> SettingsResponse:
@@ -248,7 +255,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         settings = await get_or_create_settings(guild_id)
         settings.form = payload
         await settings.save(update_fields=["form", "updated_at"])
-        return _settings_response(settings)
+        return await saved(settings)
 
     @router.put("/guilds/{guild_id}/templates")
     async def update_templates(guild_id: int, payload: RecruitmentTemplates) -> SettingsResponse:
@@ -264,7 +271,7 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
         settings = await get_or_create_settings(guild_id)
         settings.templates = payload
         await settings.save(update_fields=["templates", "updated_at"])
-        return _settings_response(settings)
+        return await saved(settings)
 
     @router.post("/guilds/{guild_id}/templates/preview")
     async def preview_templates(guild_id: int, payload: TemplatesPreviewRequest) -> TemplatesPreviewResponse:
@@ -292,6 +299,11 @@ def setup_webserver(app: FastAPI, bot: discord.Client, config: "ExtensionConfig"
             application_id=application.id,
             staff_message=staff_message_text(application, settings, dashboard_url),
             dms=dms,
+            info=payload.templates.info.render(
+                is_open=settings.is_open,
+                positions=settings.form.positions,
+                updated_at=discord.utils.format_dt(datetime.now(UTC), "f"),
+            ),
         )
 
     @router.post("/guilds/{guild_id}/images", status_code=status.HTTP_201_CREATED)

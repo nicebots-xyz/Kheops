@@ -17,12 +17,15 @@ from typing import Self
 
 from pydantic import BaseModel, Field, RootModel, model_validator
 
+from .recruitment_form import FormPosition
+
 STAFF_TEMPLATE_MAX_LENGTH = 3000
 DM_TEMPLATE_MAX_LENGTH = 1800
 LABEL_MAX_LENGTH = 100
 MAX_STAFF_MENTIONS = 10
 MAX_SITE_VALUES = 30
 SITE_VALUE_MAX_LENGTH = 1000
+INFO_TEMPLATE_MAX_LENGTH = 3000
 
 PLACEHOLDER_PATTERN = re.compile(r"\{([a-z0-9_]+)\}")
 SITE_PLACEHOLDER_PREFIX = "site_"
@@ -57,6 +60,11 @@ STAFF_PLACEHOLDERS = frozenset(
 #: Placeholders of the candidate's DMs.
 #: `{message}` is the optional personal word the staff adds when changing the status.
 DM_PLACEHOLDERS = frozenset({"pseudo", "postes", "statut", "date_entretien", "message", "lien"})
+
+#: Placeholders of the recruiting section of the information channel, and of its position lines.
+INFO_PLACEHOLDERS = frozenset({"postes", "mis_a_jour"})
+INFO_LINE_PLACEHOLDERS = frozenset({"poste", "places", "nombre"})
+OPENINGS_PLACEHOLDERS = frozenset({"nombre"})
 
 DEFAULT_STAFF_MESSAGE = """## 📝 Candidature au staff
 {candidat}
@@ -93,10 +101,36 @@ DEFAULT_STATUS_COLOURS = {
 
 _DM_FOOTER = "\n-# Suis ta candidature sur {lien}"
 
+DEFAULT_INFO_TEXT = """## Recrutement
+
+Le serveur **Les Frères Poulain** recrute :
+{postes}
+
+- Recrutement sur Discord et Twitch selon le rôle
+
+**Processus:**
+- Candidature en ligne obligatoire
+- Entretien vocal sur Discord pour les profils retenus
+
+**https://kheops.stackrio.fr/recrutement**
+
+Dernière mise à jour : {mis_a_jour}"""
+
+DEFAULT_INFO_CLOSED_TEXT = """## Recrutement
+
+Le serveur **Les Frères Poulain** ne recrute pas en ce moment.
+
+Dernière mise à jour : {mis_a_jour}"""
+
 
 def placeholders_in(template: str) -> set[str]:
     """Return the placeholder names used in a template."""
     return set(PLACEHOLDER_PATTERN.findall(template))
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    """Replace known placeholders, leaving any other `{...}` as written."""
+    return PLACEHOLDER_PATTERN.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
 
 def _unknown(template: str, allowed: frozenset[str], where: str, *, site: bool = False) -> list[str]:
@@ -157,6 +191,64 @@ class DmTemplates(BaseModel):
     withdrawn: str = Field(default="", max_length=DM_TEMPLATE_MAX_LENGTH)
 
 
+class InfoTemplates(BaseModel):
+    """The recruiting section of the information channel message (`informations` extension).
+
+    `{postes}` is the list of open positions, one `position_line` each. `closed_text` replaces the
+    section while recruitment is closed or no position is open; left empty, the section is hidden.
+    """
+
+    text: str = Field(default=DEFAULT_INFO_TEXT, min_length=1, max_length=INFO_TEMPLATE_MAX_LENGTH)
+    closed_text: str = Field(default=DEFAULT_INFO_CLOSED_TEXT, max_length=INFO_TEMPLATE_MAX_LENGTH)
+    #: A position with a number of openings.
+    position_line: str = Field(default="- **{poste}** ({places})", min_length=1, max_length=LABEL_MAX_LENGTH)
+    #: A position without a number of openings.
+    position_line_no_count: str = Field(default="- **{poste}**", min_length=1, max_length=LABEL_MAX_LENGTH)
+    #: `{places}` for one opening and for several.
+    one_opening: str = Field(default="{nombre} poste", min_length=1, max_length=LABEL_MAX_LENGTH)
+    many_openings: str = Field(default="{nombre} postes", min_length=1, max_length=LABEL_MAX_LENGTH)
+
+    def errors(self) -> list[str]:
+        """List the unknown placeholders of these templates."""
+        return (
+            _unknown(self.text, INFO_PLACEHOLDERS, "info.text")
+            + _unknown(self.closed_text, INFO_PLACEHOLDERS, "info.closed_text")
+            + _unknown(self.position_line, INFO_LINE_PLACEHOLDERS, "info.position_line")
+            + _unknown(self.position_line_no_count, INFO_LINE_PLACEHOLDERS, "info.position_line_no_count")
+            + _unknown(self.one_opening, OPENINGS_PLACEHOLDERS, "info.one_opening")
+            + _unknown(self.many_openings, OPENINGS_PLACEHOLDERS, "info.many_openings")
+        )
+
+    def render(self, *, is_open: bool, positions: list[FormPosition], updated_at: str) -> str | None:
+        """Render the section for the open positions, or `None` to hide it.
+
+        Args:
+            is_open: Whether applications are open.
+            positions: The form's positions, in order. Closed ones are skipped.
+            updated_at: The `{mis_a_jour}` text (a Discord timestamp).
+
+        Returns:
+            The section text, or `None` when recruitment is closed and `closed_text` is empty.
+
+        """
+        lines: list[str] = []
+        for position in positions if is_open else []:
+            if not position.is_open:
+                continue
+            if position.openings is None:
+                lines.append(_fill(self.position_line_no_count, {"poste": position.name, "places": "", "nombre": ""}))
+                continue
+            label = self.one_opening if position.openings == 1 else self.many_openings
+            places = _fill(label, {"nombre": str(position.openings)})
+            lines.append(
+                _fill(self.position_line, {"poste": position.name, "places": places, "nombre": str(position.openings)})
+            )
+        template = self.text if lines else self.closed_text
+        if not template.strip():
+            return None
+        return _fill(template, {"postes": "\n".join(lines), "mis_a_jour": updated_at})
+
+
 class RecruitmentTemplates(BaseModel):
     """The staff channel message, who it mentions, how statuses look, and the candidate's DMs."""
 
@@ -176,10 +268,12 @@ class RecruitmentTemplates(BaseModel):
     #: Name of the score of the sections every candidate answers, in `{score}`.
     common_score_label: str = Field(default="Tronc commun", max_length=LABEL_MAX_LENGTH)
     dms: DmTemplates = Field(default_factory=DmTemplates)
+    info: InfoTemplates = Field(default_factory=InfoTemplates)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         errors = _unknown(self.staff_message, STAFF_PLACEHOLDERS, "staff_message", site=True)
+        errors += self.info.errors()
         for kind, template in self.dms.model_dump().items():
             errors += _unknown(template, DM_PLACEHOLDERS, f"dms.{kind}")
         for name, ids in (
@@ -225,14 +319,20 @@ class SiteValues(RootModel[dict[str, str]]):
 
 
 __all__ = (
+    "DEFAULT_INFO_CLOSED_TEXT",
+    "DEFAULT_INFO_TEXT",
     "DEFAULT_STAFF_MESSAGE",
     "DEFAULT_STATUS_COLOURS",
     "DEFAULT_STATUS_LABELS",
     "DM_PLACEHOLDERS",
     "DM_TEMPLATE_MAX_LENGTH",
+    "INFO_LINE_PLACEHOLDERS",
+    "INFO_PLACEHOLDERS",
+    "INFO_TEMPLATE_MAX_LENGTH",
     "LABEL_MAX_LENGTH",
     "MAX_SITE_VALUES",
     "MAX_STAFF_MENTIONS",
+    "OPENINGS_PLACEHOLDERS",
     "PLACEHOLDER_PATTERN",
     "SITE_KEY_PATTERN",
     "SITE_PLACEHOLDER_PREFIX",
@@ -241,6 +341,7 @@ __all__ = (
     "STAFF_TEMPLATE_MAX_LENGTH",
     "STATUS_KEYS",
     "DmTemplates",
+    "InfoTemplates",
     "RecruitmentTemplates",
     "SiteValues",
     "placeholders_in",
